@@ -33,7 +33,7 @@ from .engine import (
     validate_transaction,
 )
 from .engine.models import TX_NEW_CARD_PURCHASE, Category, Plan
-from .engine.months import add_months, month_of
+from .engine.months import add_months, month_of, months_between
 from .report import build_report
 
 
@@ -362,6 +362,21 @@ def delete_plan(conn: sqlite3.Connection, plan_id: int) -> None:
     _ensure_one_active(conn)
 
 
+def update_settings(
+    conn: sqlite3.Connection, current: ActivePlan, today: date, *, currency: str, locale: str, thresholds: dict
+) -> bool:
+    """Currency, number format and status limits live in the plan, so a
+    change is saved as a new version (source "settings") like any edit. The
+    baseline is kept. Returns False when nothing changed."""
+    data = plan_to_dict(current.plan)
+    new = data | {"currency": currency.upper(), "locale": locale, "thresholds": thresholds}
+    if new == data:
+        return False
+    plan, txs = _edited(current, new, None)
+    repository.add_version(conn, current.id, plan, current.version["baseline"], source="settings")
+    return True
+
+
 # ---------------------------------------------------------------- timeline
 
 TIMELINE_MAX_MONTHS = 120
@@ -584,6 +599,25 @@ def _parse_transaction(plan: Plan, data: dict) -> Any:
     if errors:
         raise ValueError("; ".join(errors))
     return tx
+
+
+def simulate_transaction(current: ActivePlan, data: dict, today: date, replace_id: int | None = None) -> dict:
+    """What an entry would do to the payoff, before it is saved (used to
+    warn about new card purchases). ``replace_id``: the entry being edited,
+    left out of the "after" picture."""
+    tx = _parse_transaction(current.plan, data)
+    baseline = current.version["baseline"]
+    before = analyze(current.plan, baseline, current.transactions, today)
+    others = [t for t in current.transactions if replace_id is None or t.id != replace_id]
+    after = analyze(current.plan, baseline, [*others, tx], today)
+    p1, p2 = before.projection.payoff_month, after.projection.payoff_month
+    return {
+        "before_payoff": p1,
+        "after_payoff": p2,
+        "shift_months": months_between(p1, p2) if p1 and p2 else None,
+        "extra_debt": after.situation.remaining_total - before.situation.remaining_total,
+        "after_status": _jsonable(after.status),
+    }
 
 
 def list_transactions(current: ActivePlan, limit: int | None = None) -> list[dict]:

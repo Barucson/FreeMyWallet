@@ -19,7 +19,8 @@
     "add": "Lançar",
     "timeline": "Linha do tempo",
     "plan": "Plano",
-    "review": "Análise com IA"
+    "review": "Análise com IA",
+    "settings": "Configurações"
   },
   "demo": {
     "banner": "Você está vendo dados de demonstração, que não são reais.",
@@ -41,7 +42,8 @@
     "create": "Criar meu plano",
     "demo": "Carregar dados de exemplo",
     "demo_hint": "Os dados de exemplo são fictícios e podem ser apagados com um clique.",
-    "privacy": "Tudo fica no seu computador. Nada é enviado para a internet."
+    "privacy": "Tudo fica no seu computador. Nada é enviado para a internet.",
+    "restore": "Já tem um backup? Restaure em Configurações."
   },
   "wizard": {
     "progress": "Etapas da configuração",
@@ -240,7 +242,12 @@
       "date": "Informe a data.",
       "category": "Escolha uma categoria.",
       "count": "O número de parcelas deve ir de 1 a 120."
-    }
+    },
+    "impact_late": "⚠️ Essa compra empurra sua quitação de {before} para {after} ({debt} em dívida).",
+    "impact_same": "Essa compra não muda sua quitação ({after}), mas soma {debt} em dívida.",
+    "impact_never": "⚠️ Com essa compra, as dívidas não quitam neste ritmo ({debt} em dívida).",
+    "impact_hint": "Confirme para salvar, ou altere os valores.",
+    "impact_confirm": "Confirmar compra"
   },
   "plan": {
     "edit": "Editar plano",
@@ -287,7 +294,8 @@
       "demo": "Dados de exemplo",
       "edit": "Editado",
       "llm": "Ajuste da análise com IA",
-      "revert": "Restaurada a versão {version}"
+      "revert": "Restaurada a versão {version}",
+      "settings": "Configurações alteradas"
     },
     "current": "atual",
     "revert": "Restaurar v{version}",
@@ -420,5 +428,42 @@
       "fixed_exists": "A IA pediu para adicionar \"{name}\", que já existe; tratei como mudança de valor.",
       "debt_kind_mismatch": "A sugestão para \"{name}\" não combina com o tipo da dívida; foi ignorada."
     }
+  },
+  "settings": {
+    "title": "Configurações",
+    "language": "Idioma",
+    "language_label": "Idioma da interface",
+    "language_hint": "Também define o idioma das instruções no relatório para a IA. Fica salvo neste navegador.",
+    "plan_title": "Plano ativo: {name}",
+    "plan_hint": "Moeda, formato e limites fazem parte do plano: salvar cria uma nova versão e mantém a referência (baseline).",
+    "sample": "Exemplo: {value}",
+    "thresholds": "Limites do status",
+    "red_delay": "Meses de atraso para ficar vermelho",
+    "red_delay_hint": "Até esse número de meses de atraso o status fica amarelo; acima disso, vermelho.",
+    "pace_tolerance": "Tolerância no ritmo da cota (%)",
+    "pace_tolerance_hint": "Quanto os gastos podem passar do ritmo esperado antes de o status ficar amarelo.",
+    "save": "Salvar configurações",
+    "saved": "Configurações salvas (versão {version} do plano).",
+    "unchanged": "Nada mudou.",
+    "errors": {
+      "red_delay": "Use um número inteiro de 0 a 24.",
+      "pace": "Use um número inteiro de 0 a 100."
+    },
+    "backup": "Backup",
+    "backup_hint": "O app já guarda uma cópia do banco a cada inicialização (as 10 mais recentes, na pasta data/backups). Aqui você exporta tudo num arquivo JSON para guardar onde quiser.",
+    "export": "Exportar backup (JSON)",
+    "import": "Importar backup",
+    "import_hint": "Substitui todos os dados atuais pelos do arquivo. Antes, o app guarda uma cópia do banco atual em data/backups.",
+    "choose_file": "Escolher arquivo",
+    "no_file": "Nenhum arquivo escolhido",
+    "not_a_backup": "Esse arquivo não é um backup do FreeMyWallet.",
+    "file_summary": "Backup de {date} · planos: {plans} · lançamentos: {transactions}",
+    "import_warning": "Importar apaga os planos, lançamentos e análises atuais e coloca os do arquivo no lugar.",
+    "import_button": "Substituir todos os dados",
+    "import_confirm": "Confirmar: substituir tudo",
+    "imported": "Backup importado · planos: {plans} · lançamentos: {transactions}",
+    "demo": "Dados de exemplo",
+    "demo_hint": "Apaga só o plano de demonstração. Seus planos não são afetados.",
+    "no_demo": "Não há dados de exemplo carregados."
   }
 }

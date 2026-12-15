@@ -12,6 +12,7 @@ export async function render(root, ctx) {
       </div>
       <p class="muted small">${I18n.t("welcome.demo_hint")}</p>
       <p class="muted small">${I18n.t("welcome.privacy")}</p>
+      <p class="muted small"><a href="#/settings">${I18n.t("welcome.restore")}</a></p>
     </section>`;
 
   root.querySelector("#load-demo").addEventListener("click", async (event) => {

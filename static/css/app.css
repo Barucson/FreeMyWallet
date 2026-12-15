@@ -406,3 +406,14 @@ kbd {
 .md-code code { background: none; padding: 0; font-size: 0.8rem; white-space: pre; }
 .md-lang { display: block; font-size: 0.7rem; color: var(--muted); margin-bottom: 6px; }
 .md-feedback { border-color: rgba(139, 92, 246, 0.55); }
+
+/* ---------------------------------------------------------------- settings */
+
+.settings-layout .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.settings-layout .card > .btn { margin-top: 4px; }
+.file-pick { display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 8px 0; }
+.file-pick:focus-within .btn { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.backup-summary { margin-top: 12px; }
+.backup-summary p { margin: 0 0 4px; }
+.purchase-impact { margin: 4px 0 8px; }
+.purchase-impact p { margin: 0 0 4px; }

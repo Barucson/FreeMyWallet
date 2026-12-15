@@ -8,10 +8,12 @@ from datetime import date, datetime
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .. import __version__, service
-from ..db import database, repository
+from ..config import BACKUPS_TO_KEEP
+from ..db import database, repository, transfer
 
 router = APIRouter(prefix="/api")
 
@@ -297,6 +299,19 @@ def list_transactions(
     return service.list_transactions(current, limit)
 
 
+@router.post("/transactions/simulate")
+def simulate_transaction(
+    tx: dict[str, Any] = Body(...),
+    replace_id: int | None = Query(default=None),
+    current: service.ActivePlan = Depends(get_active),
+    today: date = Depends(get_today),
+) -> dict:
+    try:
+        return service.simulate_transaction(current, tx, today, replace_id)
+    except ValueError as error:
+        raise _bad_request(error) from None
+
+
 @router.post("/transactions", status_code=201)
 def add_transaction(
     tx: dict[str, Any] = Body(...), conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
@@ -330,6 +345,60 @@ def delete_transaction(
         service.delete_transaction(conn, current, tx_id)
     except LookupError:
         raise HTTPException(status_code=404, detail="transaction not found") from None
+
+
+# ---------------------------------------------------------------- settings and backup
+
+
+class SettingsIn(BaseModel):
+    currency: str = Field(pattern=r"^[A-Za-z]{3}$")
+    locale: str = Field(pattern=r"^[a-z]{2}-[A-Z]{2}$")
+    red_delay_months: int = Field(ge=0, le=24, strict=True)
+    pace_tolerance_pct: int = Field(ge=0, le=100, strict=True)
+
+
+@router.put("/settings")
+def update_settings(
+    body: SettingsIn,
+    conn=Depends(get_conn),
+    current: service.ActivePlan = Depends(get_active),
+    today: date = Depends(get_today),
+) -> dict:
+    try:
+        changed = service.update_settings(
+            conn, current, today, currency=body.currency, locale=body.locale,
+            thresholds={"red_delay_months": body.red_delay_months, "pace_tolerance_pct": body.pace_tolerance_pct},
+        )
+    except ValueError as error:
+        raise _edit_error(error) from None
+    return service.plan_info(service.active(conn)) | {"changed": changed}
+
+
+@router.get("/backup")
+def export_backup(conn=Depends(get_conn), now: datetime = Depends(get_now)) -> JSONResponse:
+    name = f"freemywallet-backup-{now.strftime('%Y-%m-%d_%H%M')}.json"
+    return JSONResponse(
+        transfer.export_all(conn, __version__),
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.post("/backup")
+def import_backup(request: Request, data: Any = Body(...), conn=Depends(get_conn)) -> dict:
+    """Replace ALL data with the file's contents. The current database is
+    copied to the backups folder first, so the import can be undone."""
+    try:
+        transfer.read_backup(data)  # validate before taking a copy
+    except ValueError as error:
+        raise _bad_request(error) from None
+    paths = request.app.state.paths
+    saved = database.backup_database(paths.database, paths.backups, keep=BACKUPS_TO_KEEP)
+    try:
+        counts = transfer.import_all(conn, data)
+    except ValueError as error:
+        raise _bad_request(error) from None
+    return counts | {"safety_copy": saved.name if saved else None,
+                     "has_plan": repository.get_active_plan_id(conn) is not None}
 
 
 @router.get("/health")

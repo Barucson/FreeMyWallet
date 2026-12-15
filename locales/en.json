@@ -19,7 +19,8 @@
     "add": "Add",
     "timeline": "Timeline",
     "plan": "Plan",
-    "review": "AI review"
+    "review": "AI review",
+    "settings": "Settings"
   },
   "demo": {
     "banner": "You are looking at demo data. It is not real.",
@@ -41,7 +42,8 @@
     "create": "Create my plan",
     "demo": "Load sample data",
     "demo_hint": "The sample data is fictitious and can be deleted with one click.",
-    "privacy": "Everything stays on your computer. Nothing is sent to the internet."
+    "privacy": "Everything stays on your computer. Nothing is sent to the internet.",
+    "restore": "Have a backup? Restore it in Settings."
   },
   "wizard": {
     "progress": "Setup steps",
@@ -240,7 +242,12 @@
       "date": "Enter the date.",
       "category": "Choose a category.",
       "count": "The number of installments must be 1 to 120."
-    }
+    },
+    "impact_late": "⚠️ This purchase pushes your payoff from {before} to {after} ({debt} in debt).",
+    "impact_same": "This purchase does not move your payoff ({after}), but adds {debt} in debt.",
+    "impact_never": "⚠️ With this purchase the debts are never paid off at this pace ({debt} in debt).",
+    "impact_hint": "Confirm to save, or change the values.",
+    "impact_confirm": "Confirm purchase"
   },
   "plan": {
     "edit": "Edit plan",
@@ -287,7 +294,8 @@
       "demo": "Sample data",
       "edit": "Edited",
       "llm": "Change from the AI review",
-      "revert": "Restored version {version}"
+      "revert": "Restored version {version}",
+      "settings": "Settings changed"
     },
     "current": "current",
     "revert": "Restore v{version}",
@@ -420,5 +428,42 @@
       "fixed_exists": "The AI asked to add \"{name}\", which already exists; it was treated as a new amount.",
       "debt_kind_mismatch": "The suggestion for \"{name}\" does not fit the debt's type; it was ignored."
     }
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "language_label": "Interface language",
+    "language_hint": "Also sets the language of the instructions in the AI report. Saved in this browser.",
+    "plan_title": "Active plan: {name}",
+    "plan_hint": "Currency, format and limits are part of the plan: saving creates a new version and keeps the baseline.",
+    "sample": "Example: {value}",
+    "thresholds": "Status limits",
+    "red_delay": "Months late before turning red",
+    "red_delay_hint": "Up to this many months late the status is yellow; beyond it, red.",
+    "pace_tolerance": "Allowance pace tolerance (%)",
+    "pace_tolerance_hint": "How far spending may run ahead of the expected pace before the status turns yellow.",
+    "save": "Save settings",
+    "saved": "Settings saved (plan version {version}).",
+    "unchanged": "Nothing changed.",
+    "errors": {
+      "red_delay": "Use a whole number from 0 to 24.",
+      "pace": "Use a whole number from 0 to 100."
+    },
+    "backup": "Backup",
+    "backup_hint": "The app already keeps a copy of the database on every start (the 10 newest, in data/backups). Here you export everything to a JSON file to keep wherever you like.",
+    "export": "Export backup (JSON)",
+    "import": "Import backup",
+    "import_hint": "Replaces all current data with the file's. First the app saves a copy of the current database in data/backups.",
+    "choose_file": "Choose file",
+    "no_file": "No file chosen",
+    "not_a_backup": "This file is not a FreeMyWallet backup.",
+    "file_summary": "Backup from {date} · plans: {plans} · entries: {transactions}",
+    "import_warning": "Importing deletes the current plans, entries and reviews and puts the file's in their place.",
+    "import_button": "Replace all data",
+    "import_confirm": "Confirm: replace everything",
+    "imported": "Backup imported · plans: {plans} · entries: {transactions}",
+    "demo": "Sample data",
+    "demo_hint": "Deletes only the sample plan. Your own plans are not touched.",
+    "no_demo": "No sample data loaded."
   }
 }

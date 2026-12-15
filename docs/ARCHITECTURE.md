@@ -4,7 +4,8 @@
 freemywallet/
   engine/      pure calculation (no I/O): months, models, ledger, projection,
                situation, status, analysis, serialization
-  db/          SQLite: schema + migrations, backups, repository functions
+  db/          SQLite: schema + migrations, backups, repository functions,
+               transfer.py (full JSON export / validated import)
   api/         FastAPI routes (thin: parse input, call the service, return JSON)
   service.py   glue between db and engine: create plans (ids, baseline),
                analysis for the UI, validated transactions, sample data,
@@ -58,6 +59,16 @@ data/          user data, created at runtime, git-ignored
   source `llm`. The answer is always stored, and rendered with an
   escape-first renderer, so no HTML from it reaches the page. Format:
   [LLM_FEEDBACK_FORMAT.md](LLM_FEEDBACK_FORMAT.md).
+- **Purchases are confirmed with their impact.** Saving a new card purchase
+  takes two steps: the first shows how it moves the payoff (a simulation,
+  nothing saved); only the same entry, unchanged, is saved on the second.
+- **Settings live in the plan.** Currency, number format and status limits
+  are plan fields, so changing them is a new version (source `settings`),
+  with the baseline kept. The interface language is a browser preference.
+- **JSON backup is an exact restore.** The export mirrors the tables (ids
+  included). An import is validated with the engine's own parsers first,
+  the current database is copied to `data/backups/`, and the replacement
+  runs in one database transaction, so a bad file changes nothing.
 - **Engine first.** All business rules live in `engine/` and are covered by
   tests; see [ENGINE.md](ENGINE.md).
 
@@ -86,6 +97,9 @@ data/          user data, created at runtime, git-ignored
 | POST | `/api/checkins/{id}/apply` | apply the chosen changes as a new plan version |
 | POST | `/api/checkins/{id}/reject` | close the check-in without changing the plan |
 | POST / DELETE | `/api/demo` | load / delete the sample plan |
+| POST | `/api/transactions/simulate` | payoff before / after an entry (`?replace_id=` when editing), nothing saved |
+| PUT | `/api/settings` | currency, number format and status limits of the active plan (new version) |
+| GET / POST | `/api/backup` | download everything as JSON / replace everything with a backup file |
 | GET / POST | `/api/transactions` | list (newest first, `?limit=`) / add |
 | PUT / DELETE | `/api/transactions/{id}` | edit / delete |
 | CRUD | `/api/goals` | goals (no screen yet) |

@@ -49,6 +49,10 @@ export const api = {
   deleteDemo: () => request("DELETE", "/api/demo"),
   transactions: (limit) => request("GET", `/api/transactions${limit ? `?limit=${limit}` : ""}`),
   addTransaction: (tx) => request("POST", "/api/transactions", tx),
+  simulateTransaction: (tx, replaceId) =>
+    request("POST", `/api/transactions/simulate${replaceId ? `?replace_id=${replaceId}` : ""}`, tx),
+  saveSettings: (body) => request("PUT", "/api/settings", body),
+  importBackup: (data) => request("POST", "/api/backup", data),
   updateTransaction: (id, tx) => request("PUT", `/api/transactions/${id}`, tx),
   deleteTransaction: (id) => request("DELETE", `/api/transactions/${id}`),
 };

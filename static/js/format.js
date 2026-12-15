@@ -59,6 +59,11 @@ export function parseMoney(text) {
   return negative ? -cents : cents;
 }
 
+// Placeholder for an empty money field, in the plan's decimal style.
+export function moneyPlaceholder(plan) {
+  return (plan?.locale || "pt-BR").startsWith("pt") ? "0,00" : "0.00";
+}
+
 // Cents -> text for an input field, using the plan locale's decimal separator.
 export function moneyInput(cents, plan) {
   if (cents === null || cents === undefined) return "";

@@ -1,7 +1,7 @@
 // "Add" screen: register what happened in a few seconds. Allowance spending is
 // the default; the other transaction types are one click away.
 import { api } from "../api.js";
-import { addMonths, dateLabel, esc, money, moneyInput, parseMoney, todayIso } from "../format.js";
+import { addMonths, dateLabel, esc, money, moneyInput, moneyPlaceholder, monthLabel, parseMoney, todayIso } from "../format.js";
 
 const TYPES = [
   "allowance_expense", "income", "fixed_expense_paid", "installment_paid",
@@ -12,6 +12,9 @@ const TYPES = [
 let form = null;
 let editingId = null;
 let confirmDelete = null;
+// A new card purchase is saved only after its impact on the payoff was shown:
+// { sig, result } for the exact entry the user saw the warning for.
+let impactCheck = null;
 
 function blankForm(type = "allowance_expense") {
   const today = todayIso();
@@ -84,7 +87,7 @@ function typeFields(plan) {
     case "prepayment":
       return `${debtSelect("installments")}
         <label class="field"><span class="field-label">${t("discount")}</span>
-        <input type="text" inputmode="decimal" name="discount" value="${esc(f.discount)}" placeholder="0,00"></label>
+        <input type="text" inputmode="decimal" name="discount" value="${esc(f.discount)}" placeholder="${moneyPlaceholder(plan)}"></label>
         <p class="hint">${t("prepayment_hint")}</p>`;
     case "new_card_purchase":
       return `${debtSelect("installments")}
@@ -158,6 +161,21 @@ function fromTransaction(tx, plan) {
   };
 }
 
+function impactHtml(result, plan) {
+  const debt = `+${money(result.extra_debt, plan)}`;
+  let key = "add.impact_same";
+  if (result.after_payoff === null) key = "add.impact_never";
+  else if (result.shift_months > 0) key = "add.impact_late";
+  const warn = key !== "add.impact_same";
+  return `
+    <div class="notice ${warn ? "notice-warn" : ""} purchase-impact" role="alert">
+      <p><strong>${esc(I18n.t(key, {
+        before: monthLabel(result.before_payoff), after: monthLabel(result.after_payoff), debt,
+      }))}</strong></p>
+      <p class="muted small">${esc(I18n.t("add.impact_hint"))}</p>
+    </div>`;
+}
+
 function describe(tx, plan) {
   if (tx.category) return tx.category;
   if (tx.debt_id) return plan.debts.find((d) => d.id === tx.debt_id)?.name || tx.debt_id;
@@ -186,6 +204,11 @@ function recentList(txs, plan) {
   }).join("")}</ul>`;
 }
 
+function submitLabel() {
+  if (impactCheck) return I18n.t("add.impact_confirm");
+  return I18n.t(editingId ? "common.save_changes" : "add.save");
+}
+
 export async function render(root, ctx) {
   const plan = ctx.info.plan;
   const [analysis, txs] = await Promise.all([api.analysis(), api.transactions(20)]);
@@ -202,7 +225,7 @@ export async function render(root, ctx) {
         </div>
         <form id="tx-form" novalidate>
           <label class="field amount-field"><span class="field-label">${I18n.t(form.type === "new_card_purchase" ? "add.total" : "common.amount")}</span>
-            <input type="text" inputmode="decimal" name="amount" value="${esc(form.amount)}" placeholder="0,00" autocomplete="off" class="amount-input">
+            <input type="text" inputmode="decimal" name="amount" value="${esc(form.amount)}" placeholder="${moneyPlaceholder(plan)}" autocomplete="off" class="amount-input">
           </label>
           ${typeFields(plan)}
           <div class="grid-2">
@@ -211,10 +234,11 @@ export async function render(root, ctx) {
             <label class="field"><span class="field-label">${I18n.t("add.note")}</span>
               <input type="text" name="note" value="${esc(form.note)}" maxlength="200" placeholder="${esc(I18n.t("add.note_placeholder"))}"></label>
           </div>
+          <div class="impact-slot">${impactCheck ? impactHtml(impactCheck.result, plan) : ""}</div>
           <p class="form-error" role="alert"></p>
           <div class="form-actions">
             ${editingId ? `<button type="button" class="btn btn-ghost" data-cancel>${I18n.t("common.cancel")}</button>` : ""}
-            <button type="submit" class="btn btn-primary">${I18n.t(editingId ? "common.save_changes" : "add.save")} <kbd>Enter</kbd></button>
+            <button type="submit" class="btn btn-primary">${submitLabel()} <kbd>Enter</kbd></button>
           </div>
         </form>
       </section>
@@ -235,9 +259,18 @@ export async function render(root, ctx) {
   const errorEl = root.querySelector(".form-error");
   const rerender = () => render(root, ctx);
 
+  // Any change to the entry invalidates the warning the user saw.
+  const dropImpact = () => {
+    if (!impactCheck) return;
+    impactCheck = null;
+    root.querySelector(".impact-slot").innerHTML = "";
+    root.querySelector('#tx-form [type="submit"]').innerHTML = `${esc(submitLabel())} <kbd>Enter</kbd>`;
+  };
+
   formEl.addEventListener("input", (event) => {
     const { name, value } = event.target;
     if (name in form) form[name] = value;
+    dropImpact();
   });
   formEl.addEventListener("change", (event) => {
     if (event.target.name === "fixed_expense_id") {
@@ -252,6 +285,7 @@ export async function render(root, ctx) {
   root.querySelector(".add-layout").addEventListener("click", async (event) => {
     const el = event.target.closest("button");
     if (!el) return;
+    if (el.dataset.type || el.dataset.cancel !== undefined || el.dataset.edit) impactCheck = null;
     if (el.dataset.type) {
       const keep = { date: form.date, note: form.note };
       form = { ...blankForm(el.dataset.type), ...keep };
@@ -301,6 +335,18 @@ export async function render(root, ctx) {
     let tx;
     try {
       tx = buildTransaction();
+      if (tx.type === "new_card_purchase") {
+        const sig = JSON.stringify([editingId, tx]);
+        if (impactCheck?.sig !== sig) {
+          // First Enter: show what the purchase does to the payoff. The
+          // second one (same entry) saves it.
+          impactCheck = { sig, result: await api.simulateTransaction(tx, editingId) };
+          root.querySelector(".impact-slot").innerHTML = impactHtml(impactCheck.result, plan);
+          formEl.querySelector('[type="submit"]').innerHTML = `${esc(submitLabel())} <kbd>Enter</kbd>`;
+          errorEl.textContent = "";
+          return;
+        }
+      }
       if (editingId) await api.updateTransaction(editingId, tx);
       else await api.addTransaction(tx);
     } catch (error) {
@@ -313,6 +359,7 @@ export async function render(root, ctx) {
     form = { ...blankForm(form.type), ...keep };
     editingId = null;
     confirmDelete = null;
+    impactCheck = null;
     rerender();
   });
 

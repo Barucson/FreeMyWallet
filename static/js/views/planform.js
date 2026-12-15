@@ -1,7 +1,7 @@
 // The plan form, shared by the setup wizard (one section per step) and the
 // Plan > Edit screen (all sections on one page). A "draft" keeps the raw text
 // the user typed in money fields; it is parsed only on validation.
-import { addMonths, esc, moneyInput, parseMoney, todayIso } from "../format.js";
+import { addMonths, esc, moneyInput, moneyPlaceholder, parseMoney, todayIso } from "../format.js";
 
 let nextKey = 0;
 const newKey = () => `new-${++nextKey}`;
@@ -78,8 +78,13 @@ function textInput(bind, value, attrs = "") {
   return `<input type="text" data-bind="${bind}" value="${esc(value)}" ${attrs}>`;
 }
 
+// Placeholder of empty money fields; set from the draft's locale each time a
+// section renders (see the wrapper after ``sections``).
+let zero = "0,00";
+
 function moneyField(bind, value, attrs = "") {
-  return `<input type="text" inputmode="decimal" data-bind="${bind}" value="${esc(value)}" placeholder="0,00" ${attrs}>`;
+  const placeholder = attrs.includes("placeholder=") ? "" : `placeholder="${zero}"`;
+  return `<input type="text" inputmode="decimal" data-bind="${bind}" value="${esc(value)}" ${placeholder} ${attrs}>`;
 }
 
 const removeButton = (action, i, extra = "") =>
@@ -215,6 +220,14 @@ export const sections = {
       </ol>`;
   },
 };
+
+// Every section renders with the money placeholder of the draft's locale.
+for (const [name, renderSection] of Object.entries(sections)) {
+  sections[name] = (draft, options) => {
+    zero = moneyPlaceholder(draft);
+    return renderSection(draft, options);
+  };
+}
 
 // Keep the priority list in step with the debts: removed debts leave it, new
 // ones join at the end using the engine's default (lump sums first).
