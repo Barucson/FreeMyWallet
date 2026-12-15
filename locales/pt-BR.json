@@ -16,7 +16,9 @@
   "nav": {
     "skip": "Pular para o conteúdo",
     "dashboard": "Painel",
-    "add": "Lançar"
+    "add": "Lançar",
+    "timeline": "Linha do tempo",
+    "plan": "Plano"
   },
   "demo": {
     "banner": "Você está vendo dados de demonstração, que não são reais.",
@@ -26,7 +28,11 @@
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",
-    "load": "Não foi possível carregar esta tela."
+    "load": "Não foi possível carregar esta tela.",
+    "debt_in_use": "A dívida \"{name}\" tem lançamentos e não pode ser removida. Exclua os lançamentos antes.",
+    "debt_kind_in_use": "A dívida \"{name}\" tem lançamentos que não combinam com o novo tipo. Mantenha o tipo ou exclua os lançamentos.",
+    "fixed_in_use": "A conta fixa \"{name}\" tem lançamentos e não pode ser removida. Exclua os lançamentos antes.",
+    "category_in_use": "A categoria \"{name}\" tem gastos lançados e não pode ser removida. Renomeie em vez de remover."
   },
   "welcome": {
     "title": "Saia das dívidas com um plano.",
@@ -234,5 +240,99 @@
       "category": "Escolha uma categoria.",
       "count": "O número de parcelas deve ir de 1 a 120."
     }
+  },
+  "plan": {
+    "edit": "Editar plano",
+    "edit_title": "Editar plano",
+    "edit_lead": "Você está editando a versão {version}. Ao salvar, uma nova versão é criada e a anterior continua no histórico.",
+    "sections": {
+      "basics": "Plano",
+      "income": "Renda",
+      "fixed": "Contas fixas",
+      "allowance": "Cota e categorias",
+      "debts": "Dívidas",
+      "priority": "Prioridade"
+    },
+    "priority": "Ordem de prioridade",
+    "priority_hint": "As parcelas do mês são sempre pagas primeiro. O que sobra vai para as dívidas nesta ordem: valor único é abatido até zerar; parcelada é antecipada a partir das parcelas mais distantes.",
+    "unnamed_debt": "(sem nome)",
+    "move_up": "Subir {name}",
+    "move_down": "Descer {name}",
+    "rename_hint": "Ao renomear uma categoria, os gastos já lançados nela vêm junto.",
+    "reset_baseline": "Redefinir a baseline",
+    "reset_baseline_hint": "A baseline é a referência para \"adiantado\" ou \"atrasado\". Marque para que a projeção deste plano editado vire a nova referência. Sem marcar, você continua sendo comparado com a referência atual.",
+    "note": "Observação da versão",
+    "note_placeholder": "Opcional. Ex.: aumentei a cota de mercado",
+    "see_impact": "Ver impacto",
+    "save": "Salvar nova versão",
+    "saved": "Plano salvo como versão {version}.",
+    "impact_payoff": "A quitação passa de {before} para {after}.",
+    "impact_same": "A quitação continua em {after}.",
+    "impact_status": "Status: {before} → {after}",
+    "impact_baseline": "referência: {month}",
+    "version_of": "Versão {version} · {date}",
+    "income": "Renda",
+    "payday_fixed": "dia {day}",
+    "payday_business": "{day}º dia útil",
+    "fixed": "Contas fixas",
+    "allowance": "Cota",
+    "available": "Sobra para dívidas",
+    "baseline_payoff": "Quita (referência)",
+    "projected_payoff": "Quita (agora)",
+    "versions": "Versões",
+    "versions_hint": "Restaurar uma versão cria uma cópia dela como versão nova; nada é apagado.",
+    "sources": {
+      "wizard": "Criado pelo assistente",
+      "demo": "Dados de exemplo",
+      "edit": "Editado",
+      "llm": "Ajuste da análise com IA",
+      "revert": "Restaurada a versão {version}"
+    },
+    "current": "atual",
+    "revert": "Restaurar v{version}",
+    "revert_confirm": "Confirmar restauração",
+    "reverted": "Versão restaurada como versão {version}.",
+    "plans": "Seus planos",
+    "new": "Novo plano",
+    "active": "ativo",
+    "demo": "exemplo",
+    "plan_meta": "Versão {version} · criado em {date}",
+    "use": "Usar este plano",
+    "delete_named": "Excluir o plano {name}",
+    "switched": "Agora usando \"{name}\".",
+    "deleted": "Plano excluído.",
+    "drag_hint": "Arraste ou use as setas para reordenar."
+  },
+  "timeline": {
+    "title": "Linha do tempo",
+    "lead": "Sua referência (baseline) comparada com o que aconteceu e com o que está projetado, mês a mês.",
+    "projected_payoff": "Quitação prevista",
+    "baseline_payoff": "Quitação na referência",
+    "debt_now": "Dívida no fim deste mês",
+    "behind": "Atrás da referência",
+    "ahead": "À frente da referência",
+    "remaining_title": "Dívida restante",
+    "remaining_hint": "Linha cheia: o que já aconteceu. Tracejada: projeção. Pontilhada cinza: a referência.",
+    "series_real": "Realizado e projetado",
+    "series_baseline": "Referência",
+    "payments_title": "Pagamentos por mês",
+    "payments_hint": "Quanto vai para cada dívida. Barras esmaecidas são meses projetados.",
+    "today": "hoje",
+    "table": "Mês a mês",
+    "kinds": {
+      "actual": "realizado",
+      "current": "atual",
+      "projected": "projeção"
+    },
+    "paid": "Pago",
+    "planned_paid": "Pago na referência",
+    "remaining": "Restante",
+    "baseline_remaining": "Restante na referência",
+    "difference": "Diferença",
+    "difference_hint": "Diferença positiva: você deve menos do que a referência previa para aquele mês.",
+    "deficit": "déficit",
+    "deficit_of": "Faltam {value} para as parcelas deste mês.",
+    "truncated": "Mostrando só os primeiros 10 anos.",
+    "chart_error": "Não foi possível carregar os gráficos."
   }
 }

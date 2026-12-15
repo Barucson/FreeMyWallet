@@ -16,7 +16,9 @@
   "nav": {
     "skip": "Skip to content",
     "dashboard": "Dashboard",
-    "add": "Add"
+    "add": "Add",
+    "timeline": "Timeline",
+    "plan": "Plan"
   },
   "demo": {
     "banner": "You are looking at demo data. It is not real.",
@@ -26,7 +28,11 @@
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
-    "load": "This screen could not be loaded."
+    "load": "This screen could not be loaded.",
+    "debt_in_use": "The debt \"{name}\" has entries and cannot be removed. Delete its entries first.",
+    "debt_kind_in_use": "The debt \"{name}\" has entries that do not fit the new type. Keep the type or delete the entries.",
+    "fixed_in_use": "The fixed bill \"{name}\" has entries and cannot be removed. Delete its entries first.",
+    "category_in_use": "The category \"{name}\" has spending entries and cannot be removed. Rename it instead."
   },
   "welcome": {
     "title": "Get out of debt with a plan.",
@@ -234,5 +240,99 @@
       "category": "Choose a category.",
       "count": "The number of installments must be 1 to 120."
     }
+  },
+  "plan": {
+    "edit": "Edit plan",
+    "edit_title": "Edit plan",
+    "edit_lead": "You are editing version {version}. Saving creates a new version; the previous one stays in the history.",
+    "sections": {
+      "basics": "Plan",
+      "income": "Income",
+      "fixed": "Fixed bills",
+      "allowance": "Allowance and categories",
+      "debts": "Debts",
+      "priority": "Priority"
+    },
+    "priority": "Priority order",
+    "priority_hint": "This month's installments are always paid first. What is left goes to the debts in this order: a single-amount debt is paid down to zero; an installment debt is prepaid from its most distant installments.",
+    "unnamed_debt": "(no name)",
+    "move_up": "Move {name} up",
+    "move_down": "Move {name} down",
+    "rename_hint": "Renaming a category carries its existing spending entries along.",
+    "reset_baseline": "Reset the baseline",
+    "reset_baseline_hint": "The baseline is the yardstick for \"ahead\" or \"behind\". Tick this to make the projection of the edited plan the new yardstick. Leave it unticked to keep being compared with the current one.",
+    "note": "Version note",
+    "note_placeholder": "Optional. E.g. raised the grocery allowance",
+    "see_impact": "See impact",
+    "save": "Save new version",
+    "saved": "Plan saved as version {version}.",
+    "impact_payoff": "Payoff moves from {before} to {after}.",
+    "impact_same": "Payoff stays at {after}.",
+    "impact_status": "Status: {before} → {after}",
+    "impact_baseline": "baseline: {month}",
+    "version_of": "Version {version} · {date}",
+    "income": "Income",
+    "payday_fixed": "day {day}",
+    "payday_business": "business day {day}",
+    "fixed": "Fixed bills",
+    "allowance": "Allowance",
+    "available": "Left for debts",
+    "baseline_payoff": "Paid off (baseline)",
+    "projected_payoff": "Paid off (now)",
+    "versions": "Versions",
+    "versions_hint": "Restoring a version copies it as a new version; nothing is deleted.",
+    "sources": {
+      "wizard": "Created with the wizard",
+      "demo": "Sample data",
+      "edit": "Edited",
+      "llm": "Change from the AI review",
+      "revert": "Restored version {version}"
+    },
+    "current": "current",
+    "revert": "Restore v{version}",
+    "revert_confirm": "Confirm restore",
+    "reverted": "Version restored as version {version}.",
+    "plans": "Your plans",
+    "new": "New plan",
+    "active": "active",
+    "demo": "sample",
+    "plan_meta": "Version {version} · created {date}",
+    "use": "Use this plan",
+    "delete_named": "Delete the plan {name}",
+    "switched": "Now using \"{name}\".",
+    "deleted": "Plan deleted.",
+    "drag_hint": "Drag or use the arrows to reorder."
+  },
+  "timeline": {
+    "title": "Timeline",
+    "lead": "Your baseline compared with what happened and what is projected, month by month.",
+    "projected_payoff": "Projected payoff",
+    "baseline_payoff": "Baseline payoff",
+    "debt_now": "Debt at the end of this month",
+    "behind": "Behind the baseline",
+    "ahead": "Ahead of the baseline",
+    "remaining_title": "Remaining debt",
+    "remaining_hint": "Solid line: what already happened. Dashed: projection. Grey dotted: the baseline.",
+    "series_real": "Actual and projected",
+    "series_baseline": "Baseline",
+    "payments_title": "Payments per month",
+    "payments_hint": "How much goes to each debt. Faded bars are projected months.",
+    "today": "today",
+    "table": "Month by month",
+    "kinds": {
+      "actual": "actual",
+      "current": "current",
+      "projected": "projected"
+    },
+    "paid": "Paid",
+    "planned_paid": "Baseline paid",
+    "remaining": "Remaining",
+    "baseline_remaining": "Baseline remaining",
+    "difference": "Difference",
+    "difference_hint": "A positive difference means you owe less than the baseline expected for that month.",
+    "deficit": "deficit",
+    "deficit_of": "{value} short for this month's installments.",
+    "truncated": "Showing only the first 10 years.",
+    "chart_error": "Could not load the charts."
   }
 }

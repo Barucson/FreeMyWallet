@@ -10,8 +10,13 @@ async function request(method, url, body) {
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = data && typeof data.detail === "string" ? data.detail : I18n.t("errors.generic");
-    const error = new Error(detail);
+    // A detail with a "code" is a known problem the UI can explain in its own
+    // language; a plain string is shown as it comes.
+    const detail = data?.detail;
+    const message = detail?.code
+      ? I18n.t(`errors.${detail.code}`, detail)
+      : typeof detail === "string" ? detail : I18n.t("errors.generic");
+    const error = new Error(message);
     error.status = response.status;
     throw error;
   }
@@ -25,6 +30,14 @@ export const api = {
   preview: (plan) => request("POST", "/api/plans/preview", plan),
   createPlan: (plan, openingBalance) =>
     request("POST", "/api/plans", { plan, opening_balance: openingBalance || 0 }),
+  simulatePlan: (body) => request("POST", "/api/plan/simulate", body),
+  updatePlan: (body) => request("PUT", "/api/plan", body),
+  versions: () => request("GET", "/api/plan/versions"),
+  revertVersion: (id) => request("POST", `/api/plan/versions/${id}/revert`),
+  plans: () => request("GET", "/api/plans"),
+  activatePlan: (id) => request("POST", `/api/plans/${id}/activate`),
+  deletePlan: (id) => request("DELETE", `/api/plans/${id}`),
+  timeline: () => request("GET", "/api/timeline"),
   loadDemo: (language) => request("POST", "/api/demo", { language }),
   deleteDemo: () => request("DELETE", "/api/demo"),
   transactions: (limit) => request("GET", `/api/transactions${limit ? `?limit=${limit}` : ""}`),

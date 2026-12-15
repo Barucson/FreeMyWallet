@@ -154,6 +154,7 @@ kbd {
 .table th.num { text-align: right; }
 .table td { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .table tr:last-child td { border-bottom: none; }
+.table th + th, .table td + td { padding-left: 12px; }
 
 /* ---------------------------------------------------------------- welcome */
 
@@ -267,6 +268,66 @@ kbd {
 .tx-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-actions { grid-column: 1 / -1; display: flex; gap: 4px; opacity: 0.6; transition: opacity 0.15s; }
 .tx-list li:hover .tx-actions, .tx-list li:focus-within .tx-actions { opacity: 1; }
+
+/* ---------------------------------------------------------------- timeline */
+
+.view-timeline .card, .view-plan .card, .view-plan-edit .card { margin-top: 16px; }
+.stats-3 { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
+.stats-4 { grid-template-columns: repeat(4, 1fr); }
+.chart-box { position: relative; height: 300px; margin-top: 12px; }
+.table-wrap { overflow-x: auto; margin-top: 4px; }
+.table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.timeline-table th, .timeline-table td { padding-left: 14px; }
+.timeline-table th:first-child, .timeline-table td:first-child { padding-left: 0; white-space: nowrap; }
+.timeline-table tr.row-current td { background: var(--accent-soft); }
+.tag { white-space: nowrap; display: inline-block; }
+.tag-accent { color: var(--text); border-color: var(--accent); }
+.tag-warn { color: var(--yellow); border-color: rgba(234, 179, 8, 0.5); }
+
+/* ---------------------------------------------------------------- plan */
+
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.card-head .card-title { margin: 0; }
+.plan-name { font-size: 1.6rem; margin: 0 0 4px; }
+.plan-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.plan-layout > .card, .plan-side > .card { margin-top: 0; }
+.plan-side { display: flex; flex-direction: column; gap: 16px; }
+.version-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.version-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.version-list li:last-child { border-bottom: none; }
+.version-no { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 2.2em; }
+.version-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.form-section .card-title { margin-bottom: 16px; }
+.save-bar { border-color: var(--border-strong); }
+.check { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
+.impact { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); border: 1px solid rgba(139, 92, 246, 0.35); margin-bottom: 8px; }
+.impact p { margin: 0 0 4px; }
+
+.priority-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.priority-list li {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); cursor: grab;
+}
+.priority-list li.dragging { opacity: 0.45; }
+.priority-list li.drop-target { border-color: var(--accent); }
+.drag-handle { color: var(--muted); letter-spacing: -3px; user-select: none; }
+.priority-pos { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.2em; }
+.priority-name { flex: 1; min-width: 0; }
+.priority-move { display: flex; gap: 4px; }
+.icon-btn:disabled { opacity: 0.3; cursor: default; }
+
+@media (max-width: 860px) {
+  .plan-layout { grid-template-columns: 1fr; }
+  .stats-4 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 680px) {
+  .stats-3 { grid-template-columns: 1fr; }
+  .chart-box { height: 240px; }
+  .card-head { flex-direction: column; }
+}
 
 /* ---------------------------------------------------------------- toast */
 

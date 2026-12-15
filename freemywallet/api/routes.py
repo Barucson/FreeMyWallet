@@ -80,6 +80,95 @@ def analysis(current: service.ActivePlan = Depends(get_active), today: date = De
     return service.analysis_dict(current, today)
 
 
+class PlanEditIn(BaseModel):
+    plan: dict[str, Any]
+    reset_baseline: bool = Field(default=False, strict=True)
+    category_renames: dict[str, str] = Field(default_factory=dict)  # old name -> new name
+    note: str = Field(default="", max_length=500)
+
+
+def _edit_error(error: ValueError) -> HTTPException:
+    # Edit errors carry a code so the UI can explain them in its own language.
+    if isinstance(error, service.PlanEditError):
+        return HTTPException(status_code=422, detail={"code": error.code, **error.params})
+    return _bad_request(error)
+
+
+@router.post("/plan/simulate")
+def simulate_edit(
+    body: PlanEditIn, current: service.ActivePlan = Depends(get_active), today: date = Depends(get_today)
+) -> dict:
+    try:
+        return service.simulate_edit(
+            current, body.plan, today, reset_baseline=body.reset_baseline, category_renames=body.category_renames
+        )
+    except ValueError as error:
+        raise _edit_error(error) from None
+
+
+@router.put("/plan")
+def update_plan(
+    body: PlanEditIn,
+    conn=Depends(get_conn),
+    current: service.ActivePlan = Depends(get_active),
+    today: date = Depends(get_today),
+) -> dict:
+    try:
+        service.update_plan(
+            conn, current, body.plan, today,
+            reset_baseline=body.reset_baseline, category_renames=body.category_renames, note=body.note,
+        )
+    except ValueError as error:
+        raise _edit_error(error) from None
+    return service.plan_info(service.active(conn))
+
+
+@router.get("/plan/versions")
+def list_versions(conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)) -> list[dict]:
+    return service.list_versions(conn, current)
+
+
+@router.post("/plan/versions/{version_id}/revert")
+def revert_version(
+    version_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
+) -> dict:
+    try:
+        service.revert(conn, current, version_id)
+    except ValueError as error:
+        raise _edit_error(error) from None
+    except LookupError:
+        raise HTTPException(status_code=404, detail="plan version not found") from None
+    return service.plan_info(service.active(conn))
+
+
+@router.get("/timeline")
+def timeline(current: service.ActivePlan = Depends(get_active), today: date = Depends(get_today)) -> dict:
+    return service.timeline_dict(current, today)
+
+
+@router.get("/plans")
+def list_plans(conn=Depends(get_conn)) -> list[dict]:
+    return service.list_plans(conn)
+
+
+@router.post("/plans/{plan_id}/activate")
+def activate_plan(plan_id: int, conn=Depends(get_conn)) -> dict:
+    try:
+        service.activate_plan(conn, plan_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="plan not found") from None
+    return service.plan_info(service.active(conn))
+
+
+@router.delete("/plans/{plan_id}")
+def delete_plan(plan_id: int, conn=Depends(get_conn)) -> dict:
+    try:
+        service.delete_plan(conn, plan_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="plan not found") from None
+    return {"has_plan": repository.get_active_plan_id(conn) is not None}
+
+
 @router.post("/demo", status_code=201)
 def load_demo(body: DemoIn, conn=Depends(get_conn), today: date = Depends(get_today)) -> dict:
     service.load_demo(conn, body.language, today)

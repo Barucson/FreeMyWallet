@@ -51,14 +51,43 @@ def create_plan(
 
 
 def add_version(
-    conn: sqlite3.Connection, plan_id: int, plan: Plan, baseline: Baseline, *, source: str, note: str = ""
+    conn: sqlite3.Connection,
+    plan_id: int,
+    plan: Plan,
+    baseline: Baseline,
+    *,
+    source: str,
+    note: str = "",
+    category_renames: dict[str, str] | None = None,
 ) -> int:
+    """Store a new version. Renamed categories are carried over to the
+    allowance expenses in the same database transaction, so the entries
+    never point to a category the plan no longer has."""
     with conn:
         last = conn.execute("SELECT MAX(version) FROM plan_versions WHERE plan_id = ?", (plan_id,)).fetchone()[0]
         if last is None:
             raise LookupError(f"plan {plan_id} not found")
         conn.execute("UPDATE plans SET name = ? WHERE id = ?", (plan.name, plan_id))
+        if category_renames:
+            _rename_categories(conn, plan_id, category_renames)
         return _insert_version(conn, plan_id, last + 1, plan, baseline, source, note)
+
+
+def _rename_categories(conn: sqlite3.Connection, plan_id: int, renames: dict[str, str]) -> None:
+    # Done row by row in Python (not one UPDATE per rename) so that swapping
+    # two names (A -> B, B -> A) works.
+    rows = conn.execute(
+        "SELECT id, details FROM transactions WHERE plan_id = ? AND type = 'allowance_expense'", (plan_id,)
+    ).fetchall()
+    for row in rows:
+        details = json.loads(row["details"])
+        new = renames.get(details.get("category"))
+        if new is not None and new != details.get("category"):
+            details["category"] = new
+            conn.execute(
+                "UPDATE transactions SET details = ? WHERE id = ?",
+                (json.dumps(details, ensure_ascii=False), row["id"]),
+            )
 
 
 def _insert_version(conn, plan_id, version, plan, baseline, source, note) -> int:
@@ -79,7 +108,11 @@ def _insert_version(conn, plan_id, version, plan, baseline, source, note) -> int
 
 
 def list_plans(conn: sqlite3.Connection) -> list[dict]:
-    rows = conn.execute("SELECT id, name, is_active, is_demo, created_at FROM plans ORDER BY id").fetchall()
+    rows = conn.execute(
+        "SELECT p.id, p.name, p.is_active, p.is_demo, p.created_at,"
+        " (SELECT MAX(version) FROM plan_versions v WHERE v.plan_id = p.id) AS version"
+        " FROM plans p ORDER BY p.id"
+    ).fetchall()
     return [
         {**dict(r), "is_active": bool(r["is_active"]), "is_demo": bool(r["is_demo"])}
         for r in rows

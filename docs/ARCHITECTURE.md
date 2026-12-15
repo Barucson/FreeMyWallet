@@ -12,6 +12,8 @@ freemywallet/
   demo.py      fictitious sample plan and transactions
 static/        HTML + CSS + vanilla JS (no build step)
   js/app.js    hash router; js/views/*.js one module per screen
+               (planform.js: the plan form shared by the wizard and Plan > Edit)
+  vendor/      Chart.js 4.6.3 (MIT, chart.umd.min.js), served locally
 locales/       UI texts (pt-BR.json, en.json)
 tests/         pytest
 data/          user data, created at runtime, git-ignored
@@ -34,6 +36,14 @@ data/          user data, created at runtime, git-ignored
   dependency, which tests override to pin the date.
 - **Sample data** is the same fictitious plan the tests use, shifted to start
   in the current month so the dashboard is meaningful on any day.
+- **Editing never breaks entries.** An edit that would orphan registered
+  entries (removing a debt, fixed bill or category that has entries, or
+  changing a debt's kind) is refused with a code the UI translates. Renaming
+  a category moves its entries in the same database transaction. Reverting
+  keeps categories that have entries even if the old version lacked them.
+- **Chart.js is vendored** in `static/vendor/` (no CDN at runtime, works
+  offline) and loaded only by the timeline screen. SHA-256 of
+  `chart.umd.min.js` 4.6.3: `aa7281a46b2bee72d57d87f710ff7d4e085b6c44681b0eb79556dd2513c96ea8`.
 - **Engine first.** All business rules live in `engine/` and are covered by
   tests; see [ENGINE.md](ENGINE.md).
 
@@ -46,6 +56,14 @@ data/          user data, created at runtime, git-ignored
 | POST | `/api/plans` | create a plan (+ optional opening balance) and make it active |
 | GET | `/api/plan` | active plan |
 | GET | `/api/analysis` | status, comparison, debts, allowance cycle, balance, what is due |
+| POST | `/api/plan/simulate` | payoff and status before / after an edit, nothing saved |
+| PUT | `/api/plan` | save an edit as a new version (`reset_baseline`, `category_renames`, `note`) |
+| GET | `/api/plan/versions` | version history of the active plan |
+| POST | `/api/plan/versions/{id}/revert` | copy an old version as the newest one |
+| GET | `/api/plans` | every plan stored |
+| POST | `/api/plans/{id}/activate` | switch the active plan |
+| DELETE | `/api/plans/{id}` | delete a plan (another one becomes active) |
+| GET | `/api/timeline` | month by month: baseline vs actual / projected, payments per debt |
 | POST / DELETE | `/api/demo` | load / delete the sample plan |
 | GET / POST | `/api/transactions` | list (newest first, `?limit=`) / add |
 | PUT / DELETE | `/api/transactions/{id}` | edit / delete |

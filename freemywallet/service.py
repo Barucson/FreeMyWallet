@@ -28,8 +28,8 @@ from .engine import (
     transaction_to_dict,
     validate_transaction,
 )
-from .engine.models import TX_NEW_CARD_PURCHASE, Plan
-from .engine.months import month_of
+from .engine.models import TX_NEW_CARD_PURCHASE, Category, Plan
+from .engine.months import add_months, month_of
 
 
 # ---------------------------------------------------------------- ids
@@ -221,6 +221,183 @@ def analysis_dict(current: ActivePlan, today: date) -> dict:
         "cycle": _jsonable(situation.cycle),
         "upcoming": _jsonable(situation.upcoming),
         "current_month": _jsonable(current_row) if current_row else None,
+    }
+
+
+# ---------------------------------------------------------------- editing
+
+
+class PlanEditError(ValueError):
+    """An edit that the registered entries would not survive, such as removing
+    a debt that has payments. ``code`` and ``params`` let the UI translate it."""
+
+    def __init__(self, code: str, **params: str) -> None:
+        super().__init__(f"{code}: {params}")
+        self.code = code
+        self.params = params
+
+
+def _check_entries(old: Plan, new: Plan, transactions: list) -> None:
+    for tx in transactions:
+        if tx.debt_id is not None:
+            debt = new.debt_by_id(tx.debt_id)
+            before = old.debt_by_id(tx.debt_id)
+            name = before.name if before else tx.debt_id
+            if debt is None:
+                raise PlanEditError("debt_in_use", name=name)
+            if validate_transaction(tx, new):
+                raise PlanEditError("debt_kind_in_use", name=name)
+        if tx.fixed_expense_id is not None and not any(f.id == tx.fixed_expense_id for f in new.fixed_expenses):
+            before = next((f for f in old.fixed_expenses if f.id == tx.fixed_expense_id), None)
+            raise PlanEditError("fixed_in_use", name=before.name if before else tx.fixed_expense_id)
+        if tx.category is not None and not any(c.name == tx.category for c in new.categories):
+            raise PlanEditError("category_in_use", name=tx.category)
+
+
+def _edited(current: ActivePlan, data: dict, category_renames: dict[str, str] | None) -> tuple[Plan, list]:
+    """The edited plan plus the entries as they will look after the edit."""
+    plan = prepare_plan(data)
+    renames = {k: v for k, v in (category_renames or {}).items() if k != v}
+    old_names = {c.name for c in current.plan.categories}
+    new_names = {c.name for c in plan.categories}
+    for old, new in renames.items():
+        if not isinstance(old, str) or not isinstance(new, str) or old not in old_names or new not in new_names:
+            raise ValueError(f"invalid category rename: {old} -> {new}")
+    txs = [
+        dataclasses.replace(tx, category=renames[tx.category]) if tx.category in renames else tx
+        for tx in current.transactions
+    ]
+    _check_entries(current.plan, plan, txs)
+    return plan, txs
+
+
+def _summary(result: Analysis) -> dict:
+    return {
+        "payoff_month": result.projection.payoff_month,
+        "baseline_payoff": result.comparison.baseline_payoff,
+        "delay_months": result.comparison.delay_months,
+        "remaining_total": result.situation.remaining_total,
+        "deficit_months": result.projection.deficit_months[:12],
+        "status": _jsonable(result.status),
+    }
+
+
+def simulate_edit(
+    current: ActivePlan,
+    data: dict,
+    today: date,
+    *,
+    reset_baseline: bool = False,
+    category_renames: dict[str, str] | None = None,
+) -> dict:
+    """Before / after of an edit, without saving anything."""
+    plan, txs = _edited(current, data, category_renames)
+    baseline = create_baseline(plan, txs, today) if reset_baseline else current.version["baseline"]
+    before = analyze(current.plan, current.version["baseline"], current.transactions, today)
+    after = analyze(plan, baseline, txs, today)
+    return {"before": _summary(before), "after": _summary(after)}
+
+
+def update_plan(
+    conn: sqlite3.Connection,
+    current: ActivePlan,
+    data: dict,
+    today: date,
+    *,
+    reset_baseline: bool = False,
+    category_renames: dict[str, str] | None = None,
+    note: str = "",
+) -> None:
+    """Save an edit as a new version. The baseline is carried over unless
+    the user asks to reset it (see docs/ENGINE.md, "Baseline and status")."""
+    plan, txs = _edited(current, data, category_renames)
+    baseline = create_baseline(plan, txs, today) if reset_baseline else current.version["baseline"]
+    repository.add_version(
+        conn, current.id, plan, baseline, source="edit", note=note,
+        category_renames={k: v for k, v in (category_renames or {}).items() if k != v},
+    )
+
+
+def list_versions(conn: sqlite3.Connection, current: ActivePlan) -> list[dict]:
+    return repository.list_versions(conn, current.id)
+
+
+def revert(conn: sqlite3.Connection, current: ActivePlan, version_id: int) -> int:
+    """Go back to an older version by copying it (plan and baseline) into a
+    new version, so the history is never rewritten."""
+    target = repository.get_version(conn, version_id)
+    if target["plan_id"] != current.id:
+        raise LookupError(f"plan version {version_id} not found")
+    plan: Plan = target["plan"]
+    # Categories renamed or added after that version still have entries:
+    # keep them (without a limit) instead of refusing the revert.
+    known = {c.name for c in plan.categories}
+    for tx in current.transactions:
+        if tx.category is not None and tx.category not in known:
+            plan.categories.append(Category(name=tx.category))
+            known.add(tx.category)
+    _check_entries(current.plan, plan, current.transactions)
+    return repository.add_version(
+        conn, current.id, plan, target["baseline"], source="revert", note=str(target["version"])
+    )
+
+
+def list_plans(conn: sqlite3.Connection) -> list[dict]:
+    return repository.list_plans(conn)
+
+
+def activate_plan(conn: sqlite3.Connection, plan_id: int) -> None:
+    repository.set_active_plan(conn, plan_id)
+
+
+def delete_plan(conn: sqlite3.Connection, plan_id: int) -> None:
+    if not any(p["id"] == plan_id for p in repository.list_plans(conn)):
+        raise LookupError(f"plan {plan_id} not found")
+    repository.delete_plan(conn, plan_id)
+    _ensure_one_active(conn)
+
+
+# ---------------------------------------------------------------- timeline
+
+TIMELINE_MAX_MONTHS = 120
+
+
+def timeline_dict(current: ActivePlan, today: date) -> dict:
+    """Month by month: baseline vs actual / projected debt, and payments per debt."""
+    plan = current.plan
+    baseline = current.version["baseline"]
+    projection = project(plan, current.transactions, today)
+    rows = {r.month: r for r in projection.rows}
+
+    last = max([*rows, *baseline.months] or [plan.start_month])
+    first = min([plan.start_month, *baseline.months])
+    months = []
+    month = first
+    while month <= last and len(months) < TIMELINE_MAX_MONTHS:
+        row = rows.get(month)
+        planned = baseline.months.get(month)
+        months.append({
+            "month": month,
+            "kind": row.kind if row else ("actual" if month < projection.current_month else "projected"),
+            # The baseline only exists from the month it was created on.
+            "baseline_remaining": baseline.remaining_at(month) if baseline.months and month >= min(baseline.months) else None,
+            "baseline_paid": (planned.installments + planned.lump_sum + planned.prepaid) if planned else 0,
+            "remaining": row.remaining_total if row else 0,
+            "remaining_by_debt": row.remaining_by_debt if row else {},
+            "paid_by_debt": row.paid_by_debt if row else {},
+            "paid": sum(row.paid_by_debt.values()) if row else 0,
+            "deficit": row.deficit if row else 0,
+            "leftover": row.leftover if row else 0,
+        })
+        month = add_months(month, 1)
+
+    return {
+        "current_month": projection.current_month,
+        "payoff_month": projection.payoff_month,
+        "baseline_payoff": baseline.payoff_month,
+        "truncated": month <= last,
+        "debts": [{"id": d.id, "name": d.name, "kind": d.kind} for d in plan.debts],
+        "months": months,
     }
 
 

@@ -2,11 +2,16 @@
 import { api } from "./api.js";
 import * as dashboard from "./views/dashboard.js";
 import * as add from "./views/add.js";
+import * as plan from "./views/plan.js";
+import * as planEdit from "./views/planedit.js";
+import * as timeline from "./views/timeline.js";
 import * as welcome from "./views/welcome.js";
 import * as wizard from "./views/wizard.js";
 
-const VIEWS = { dashboard, add, welcome, setup: wizard };
-const NEEDS_PLAN = new Set(["dashboard", "add"]);
+const VIEWS = { dashboard, add, timeline, plan, "plan-edit": planEdit, welcome, setup: wizard };
+const NEEDS_PLAN = new Set(["dashboard", "add", "timeline", "plan", "plan-edit"]);
+// Sub-pages highlight their parent in the menu.
+const NAV_PARENT = { "plan-edit": "plan" };
 
 const root = document.getElementById("view");
 const nav = document.getElementById("nav");
@@ -43,7 +48,7 @@ async function render() {
   if (!VIEWS[route]) route = "dashboard";
   if (NEEDS_PLAN.has(route) && !ctx.info) route = "welcome";
   nav.querySelectorAll("a").forEach((a) => {
-    a.toggleAttribute("aria-current", a.dataset.route === route);
+    a.toggleAttribute("aria-current", a.dataset.route === (NAV_PARENT[route] || route));
   });
   root.className = `view view-${route}`;
   try {
