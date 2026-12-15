@@ -33,7 +33,7 @@ clock. That makes every rule below testable in isolation (`tests/test_engine_*.p
 
 ## Projection
 
-`disponível` (available) = income − fixed expenses − allowance. Each month:
+**Available** = income − fixed expenses − allowance. Each month:
 
 1. Installments due this month, plus overdue ones (oldest first). Mandatory.
 2. Then each debt in the **priority order**: lump sums are paid down;
