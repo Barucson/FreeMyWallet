@@ -25,8 +25,10 @@ def demo_plan_dict(language: str = "pt-BR", start_month: str = DEMO_START_MONTH)
     return {
         "name": "Plano de demonstração" if pt else "Demo plan",
         "start_date": first_day(start_month).isoformat(),
-        "currency": "BRL",
-        "locale": "pt-BR",
+        # English speakers get dollars and their number format; the amounts
+        # are the same fictitious ones.
+        "currency": "BRL" if pt else "USD",
+        "locale": "pt-BR" if pt else "en-US",
         "monthly_income": 400_000,
         "payday": {"kind": "business_day", "day": 5},
         "fixed_expenses": [
