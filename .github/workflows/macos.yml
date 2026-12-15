@@ -1,0 +1,20 @@
+name: tests (macOS)
+
+# Run by hand from the Actions tab. Kept out of the main workflow because
+# free macOS runners are often unavailable (see tests.yml).
+on:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q

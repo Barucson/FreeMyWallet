@@ -201,8 +201,8 @@ There are 117 tests:
 - the AI report and feedback parser;
 - settings and backup round trips.
 
-GitHub Actions runs them on Ubuntu and Windows (Python 3.11 and 3.13) and on
-macOS (3.13).
+GitHub Actions runs them on every push on Ubuntu and Windows (Python 3.11
+and 3.13). A macOS run (3.13) can be started by hand from the Actions tab.
 
 ## Roadmap
 

@@ -8,17 +8,14 @@ jobs:
   pytest:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    # macOS runners are sometimes not available on free plans; a missing
-    # macOS runner should not mark the whole run as failed.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         python-version: ["3.11", "3.13"]
-        include:
-          - os: macos-latest
-            python-version: "3.13"
+        # macOS lives in macos.yml, run by hand: free macOS runners are often
+        # not available, and a job that never starts is cancelled, which
+        # would mark every run as failed.
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
