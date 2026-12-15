@@ -1,0 +1,253 @@
+"""Database reads and writes. Plain functions that take a connection.
+
+This layer only stores and loads; it does not compute anything. Engine
+objects go in and out through the serialization helpers.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime
+
+from ..engine.models import Baseline, Plan, Transaction
+from ..engine.serialization import (
+    TX_FIELDS,
+    baseline_from_dict,
+    baseline_to_dict,
+    plan_from_dict,
+    plan_to_dict,
+    transaction_from_dict,
+    transaction_to_dict,
+)
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+# ---------------------------------------------------------------- plans
+
+
+def create_plan(
+    conn: sqlite3.Connection,
+    plan: Plan,
+    baseline: Baseline,
+    *,
+    source: str = "wizard",
+    is_demo: bool = False,
+    activate: bool = True,
+) -> int:
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO plans (name, is_active, is_demo, created_at) VALUES (?, 0, ?, ?)",
+            (plan.name, int(is_demo), _now()),
+        )
+        plan_id = cur.lastrowid
+        _insert_version(conn, plan_id, 1, plan, baseline, source, "")
+        if activate:
+            conn.execute("UPDATE plans SET is_active = (id = ?)", (plan_id,))
+    return plan_id
+
+
+def add_version(
+    conn: sqlite3.Connection, plan_id: int, plan: Plan, baseline: Baseline, *, source: str, note: str = ""
+) -> int:
+    with conn:
+        last = conn.execute("SELECT MAX(version) FROM plan_versions WHERE plan_id = ?", (plan_id,)).fetchone()[0]
+        if last is None:
+            raise LookupError(f"plan {plan_id} not found")
+        conn.execute("UPDATE plans SET name = ? WHERE id = ?", (plan.name, plan_id))
+        return _insert_version(conn, plan_id, last + 1, plan, baseline, source, note)
+
+
+def _insert_version(conn, plan_id, version, plan, baseline, source, note) -> int:
+    cur = conn.execute(
+        "INSERT INTO plan_versions (plan_id, version, created_at, source, note, data, baseline)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            plan_id,
+            version,
+            _now(),
+            source,
+            note,
+            json.dumps(plan_to_dict(plan), ensure_ascii=False),
+            json.dumps(baseline_to_dict(baseline), ensure_ascii=False),
+        ),
+    )
+    return cur.lastrowid
+
+
+def list_plans(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute("SELECT id, name, is_active, is_demo, created_at FROM plans ORDER BY id").fetchall()
+    return [
+        {**dict(r), "is_active": bool(r["is_active"]), "is_demo": bool(r["is_demo"])}
+        for r in rows
+    ]
+
+
+def get_active_plan_id(conn: sqlite3.Connection) -> int | None:
+    row = conn.execute("SELECT id FROM plans WHERE is_active = 1").fetchone()
+    return row["id"] if row else None
+
+
+def set_active_plan(conn: sqlite3.Connection, plan_id: int) -> None:
+    with conn:
+        if conn.execute("SELECT 1 FROM plans WHERE id = ?", (plan_id,)).fetchone() is None:
+            raise LookupError(f"plan {plan_id} not found")
+        conn.execute("UPDATE plans SET is_active = (id = ?)", (plan_id,))
+
+
+def delete_plan(conn: sqlite3.Connection, plan_id: int) -> None:
+    with conn:
+        conn.execute("DELETE FROM plans WHERE id = ?", (plan_id,))
+
+
+def delete_demo_plans(conn: sqlite3.Connection) -> int:
+    with conn:
+        return conn.execute("DELETE FROM plans WHERE is_demo = 1").rowcount
+
+
+def get_current_version(conn: sqlite3.Connection, plan_id: int) -> dict:
+    row = conn.execute(
+        "SELECT * FROM plan_versions WHERE plan_id = ? ORDER BY version DESC LIMIT 1", (plan_id,)
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"plan {plan_id} not found")
+    return _version_dict(row)
+
+
+def get_version(conn: sqlite3.Connection, version_id: int) -> dict:
+    row = conn.execute("SELECT * FROM plan_versions WHERE id = ?", (version_id,)).fetchone()
+    if row is None:
+        raise LookupError(f"plan version {version_id} not found")
+    return _version_dict(row)
+
+
+def list_versions(conn: sqlite3.Connection, plan_id: int) -> list[dict]:
+    rows = conn.execute(
+        "SELECT id, plan_id, version, created_at, source, note FROM plan_versions"
+        " WHERE plan_id = ? ORDER BY version DESC",
+        (plan_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _version_dict(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "plan_id": row["plan_id"],
+        "version": row["version"],
+        "created_at": row["created_at"],
+        "source": row["source"],
+        "note": row["note"],
+        "plan": plan_from_dict(json.loads(row["data"])),
+        "baseline": baseline_from_dict(json.loads(row["baseline"])),
+    }
+
+
+# ---------------------------------------------------------------- transactions
+
+
+def add_transaction(conn: sqlite3.Connection, plan_id: int, tx: Transaction) -> int:
+    data = transaction_to_dict(tx)
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO transactions (plan_id, type, date, month, amount, note, details, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (plan_id, tx.type, data["date"], tx.month, tx.amount, tx.note, _details(data), _now()),
+        )
+    return cur.lastrowid
+
+
+def update_transaction(conn: sqlite3.Connection, plan_id: int, tx_id: int, tx: Transaction) -> None:
+    data = transaction_to_dict(tx)
+    with conn:
+        cur = conn.execute(
+            "UPDATE transactions SET type = ?, date = ?, month = ?, amount = ?, note = ?, details = ?"
+            " WHERE id = ? AND plan_id = ?",
+            (tx.type, data["date"], tx.month, tx.amount, tx.note, _details(data), tx_id, plan_id),
+        )
+    if cur.rowcount == 0:
+        raise LookupError(f"transaction {tx_id} not found")
+
+
+def delete_transaction(conn: sqlite3.Connection, plan_id: int, tx_id: int) -> None:
+    with conn:
+        cur = conn.execute("DELETE FROM transactions WHERE id = ? AND plan_id = ?", (tx_id, plan_id))
+    if cur.rowcount == 0:
+        raise LookupError(f"transaction {tx_id} not found")
+
+
+def list_transactions(conn: sqlite3.Connection, plan_id: int) -> list[Transaction]:
+    rows = conn.execute(
+        "SELECT * FROM transactions WHERE plan_id = ? ORDER BY date, id", (plan_id,)
+    ).fetchall()
+    return [_transaction(r) for r in rows]
+
+
+def _details(data: dict) -> str:
+    return json.dumps({k: data[k] for k in TX_FIELDS[data["type"]]}, ensure_ascii=False)
+
+
+def _transaction(row: sqlite3.Row) -> Transaction:
+    data = {
+        "id": row["id"],
+        "type": row["type"],
+        "date": row["date"],
+        "month": row["month"],
+        "amount": row["amount"],
+        "note": row["note"],
+        **json.loads(row["details"]),
+    }
+    return transaction_from_dict(data)
+
+
+# ---------------------------------------------------------------- goals
+
+
+def add_goal(conn: sqlite3.Connection, name: str, amount: int, priority: int = 0, note: str = "") -> int:
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO goals (name, amount, priority, note, created_at) VALUES (?, ?, ?, ?, ?)",
+            (name, amount, priority, note, _now()),
+        )
+    return cur.lastrowid
+
+
+def list_goals(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute("SELECT id, name, amount, priority, note FROM goals ORDER BY priority, id").fetchall()
+    return [dict(r) for r in rows]
+
+
+def update_goal(conn: sqlite3.Connection, goal_id: int, name: str, amount: int, priority: int, note: str) -> None:
+    with conn:
+        cur = conn.execute(
+            "UPDATE goals SET name = ?, amount = ?, priority = ?, note = ? WHERE id = ?",
+            (name, amount, priority, note, goal_id),
+        )
+    if cur.rowcount == 0:
+        raise LookupError(f"goal {goal_id} not found")
+
+
+def delete_goal(conn: sqlite3.Connection, goal_id: int) -> None:
+    with conn:
+        cur = conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
+    if cur.rowcount == 0:
+        raise LookupError(f"goal {goal_id} not found")
+
+
+# ---------------------------------------------------------------- settings
+
+
+def get_settings(conn: sqlite3.Connection) -> dict[str, object]:
+    return {r["key"]: json.loads(r["value"]) for r in conn.execute("SELECT key, value FROM settings")}
+
+
+def set_setting(conn: sqlite3.Connection, key: str, value: object) -> None:
+    with conn:
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, json.dumps(value, ensure_ascii=False)),
+        )

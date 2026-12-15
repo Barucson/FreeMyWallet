@@ -1,0 +1,11 @@
+{
+  "common": {
+    "language": "Idioma"
+  },
+  "foundation": {
+    "message": "Fundação pronta. As telas chegam na próxima etapa.",
+    "server": "Servidor:",
+    "ok": "funcionando (v{version})",
+    "offline": "sem resposta"
+  }
+}

@@ -1,0 +1,4 @@
+# Normalize line endings in the repository; keep shell scripts runnable everywhere.
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf

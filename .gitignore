@@ -1,0 +1,21 @@
+# User data: database, backups and reports. Never commit.
+data/
+
+# Local working notes (session handoff), not part of the project
+handoff.md
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,115 @@
+"""SQLite connection, schema migrations and backups (standard library only)."""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+# Each entry is one migration. The database stores how many were applied in
+# PRAGMA user_version, so new migrations are appended, never edited.
+MIGRATIONS: list[str] = [
+    """
+    CREATE TABLE plans (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 0,
+        is_demo INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+    );
+
+    -- Every approved change creates a new version; the newest one is current.
+    -- The plan and its baseline are stored as JSON because they are always
+    -- read and written as a whole, and the engine owns their structure.
+    CREATE TABLE plan_versions (
+        id INTEGER PRIMARY KEY,
+        plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+        version INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        source TEXT NOT NULL,          -- wizard | demo | edit | llm | revert
+        note TEXT NOT NULL DEFAULT '',
+        data TEXT NOT NULL,            -- plan JSON
+        baseline TEXT NOT NULL,        -- baseline JSON
+        UNIQUE (plan_id, version)
+    );
+
+    CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY,
+        plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        date TEXT NOT NULL,            -- YYYY-MM-DD
+        month TEXT NOT NULL,           -- competence month, YYYY-MM
+        amount INTEGER NOT NULL,       -- cents
+        note TEXT NOT NULL DEFAULT '',
+        details TEXT NOT NULL DEFAULT '{}',  -- type-specific fields (JSON)
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX ix_transactions_plan_month ON transactions(plan_id, month);
+
+    CREATE TABLE goals (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        amount INTEGER NOT NULL,       -- cents
+        priority INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE checkins (
+        id INTEGER PRIMARY KEY,
+        plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        report TEXT NOT NULL DEFAULT '',
+        response TEXT NOT NULL DEFAULT '',
+        feedback_json TEXT,
+        result TEXT NOT NULL DEFAULT 'none',   -- applied | partial | rejected | none
+        plan_version_id INTEGER REFERENCES plan_versions(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    """,
+]
+
+
+def connect(path: Path | str) -> sqlite3.Connection:
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def migrate(conn: sqlite3.Connection) -> int:
+    """Apply pending migrations. Returns the schema version."""
+    current = conn.execute("PRAGMA user_version").fetchone()[0]
+    for index in range(current, len(MIGRATIONS)):
+        with conn:
+            conn.executescript(MIGRATIONS[index])
+            conn.execute(f"PRAGMA user_version = {index + 1}")
+    return len(MIGRATIONS)
+
+
+def backup_database(db_path: Path, backup_dir: Path, keep: int = 10) -> Path | None:
+    """Copy the database to ``backup_dir`` and keep only the ``keep`` newest backups.
+
+    Uses SQLite's online backup API instead of a file copy, so the backup is
+    consistent even if the file is open elsewhere.
+    """
+    if not db_path.exists():
+        return None
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    target = backup_dir / f"freemywallet-{stamp}.db"
+    source = sqlite3.connect(db_path)
+    destination = sqlite3.connect(target)
+    try:
+        source.backup(destination)
+    finally:
+        destination.close()
+        source.close()
+    backups = sorted(backup_dir.glob("freemywallet-*.db"))
+    for old in backups[:-keep] if keep > 0 else backups:
+        old.unlink()
+    return target
