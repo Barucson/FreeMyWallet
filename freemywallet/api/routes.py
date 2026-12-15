@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
+from datetime import date
+from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from .. import __version__
+from .. import __version__, service
 from ..db import database, repository
 
 router = APIRouter(prefix="/api")
@@ -21,6 +23,117 @@ def get_conn(request: Request) -> Iterator[sqlite3.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+def get_today() -> date:
+    """The engine never reads the clock itself; tests override this."""
+    return date.today()
+
+
+def get_active(conn: sqlite3.Connection = Depends(get_conn)) -> service.ActivePlan:
+    try:
+        return service.active(conn)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="no active plan") from None
+
+
+def _bad_request(error: ValueError) -> HTTPException:
+    return HTTPException(status_code=422, detail=str(error))
+
+
+# ---------------------------------------------------------------- plans
+
+
+class PlanIn(BaseModel):
+    plan: dict[str, Any]
+    opening_balance: int = Field(default=0, strict=True)  # cents, signed
+
+
+class DemoIn(BaseModel):
+    language: str = "pt-BR"
+
+
+@router.post("/plans/preview")
+def preview_plan(plan: dict[str, Any] = Body(...), today: date = Depends(get_today)) -> dict:
+    try:
+        return service.preview(plan, today)
+    except ValueError as error:
+        raise _bad_request(error) from None
+
+
+@router.post("/plans", status_code=201)
+def create_plan(body: PlanIn, conn=Depends(get_conn), today: date = Depends(get_today)) -> dict:
+    try:
+        plan_id = service.create_plan(conn, body.plan, today, opening_balance=body.opening_balance)
+    except ValueError as error:
+        raise _bad_request(error) from None
+    return service.plan_info(service.active(conn)) | {"id": plan_id}
+
+
+@router.get("/plan")
+def active_plan(current: service.ActivePlan = Depends(get_active)) -> dict:
+    return service.plan_info(current)
+
+
+@router.get("/analysis")
+def analysis(current: service.ActivePlan = Depends(get_active), today: date = Depends(get_today)) -> dict:
+    return service.analysis_dict(current, today)
+
+
+@router.post("/demo", status_code=201)
+def load_demo(body: DemoIn, conn=Depends(get_conn), today: date = Depends(get_today)) -> dict:
+    service.load_demo(conn, body.language, today)
+    return service.plan_info(service.active(conn))
+
+
+@router.delete("/demo")
+def delete_demo(conn=Depends(get_conn)) -> dict:
+    return {"removed": service.delete_demo(conn), "has_plan": repository.get_active_plan_id(conn) is not None}
+
+
+# ---------------------------------------------------------------- transactions
+
+
+@router.get("/transactions")
+def list_transactions(
+    current: service.ActivePlan = Depends(get_active), limit: int | None = Query(default=None, ge=1)
+) -> list[dict]:
+    return service.list_transactions(current, limit)
+
+
+@router.post("/transactions", status_code=201)
+def add_transaction(
+    tx: dict[str, Any] = Body(...), conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
+) -> dict:
+    try:
+        return service.add_transaction(conn, current, tx)
+    except ValueError as error:
+        raise _bad_request(error) from None
+
+
+@router.put("/transactions/{tx_id}")
+def update_transaction(
+    tx_id: int,
+    tx: dict[str, Any] = Body(...),
+    conn=Depends(get_conn),
+    current: service.ActivePlan = Depends(get_active),
+) -> dict:
+    try:
+        return service.update_transaction(conn, current, tx_id, tx)
+    except ValueError as error:
+        raise _bad_request(error) from None
+    except LookupError:
+        raise HTTPException(status_code=404, detail="transaction not found") from None
+
+
+@router.delete("/transactions/{tx_id}", status_code=204)
+def delete_transaction(
+    tx_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
+) -> None:
+    try:
+        service.delete_transaction(conn, current, tx_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="transaction not found") from None
 
 
 @router.get("/health")

@@ -1,20 +1,79 @@
-// Stage 1 placeholder: proves the server, static files and i18n work.
-(async () => {
+// Single-page app: a tiny hash router that renders one view at a time.
+import { api } from "./api.js";
+import * as dashboard from "./views/dashboard.js";
+import * as add from "./views/add.js";
+import * as welcome from "./views/welcome.js";
+import * as wizard from "./views/wizard.js";
+
+const VIEWS = { dashboard, add, welcome, setup: wizard };
+const NEEDS_PLAN = new Set(["dashboard", "add"]);
+
+const root = document.getElementById("view");
+const nav = document.getElementById("nav");
+const banner = document.getElementById("demo-banner");
+const toastEl = document.getElementById("toast");
+let toastTimer;
+
+const ctx = {
+  info: null, // active plan info from /api/plan, or null when there is none
+  go(route) {
+    if (location.hash === `#/${route}`) render();
+    else location.hash = `#/${route}`;
+  },
+  toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  },
+  async refreshPlan() {
+    try {
+      ctx.info = await api.plan();
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      ctx.info = null;
+    }
+    nav.hidden = !ctx.info;
+    banner.hidden = !ctx.info?.is_demo;
+  },
+};
+
+async function render() {
+  let route = location.hash.replace(/^#\/?/, "") || "dashboard";
+  if (!VIEWS[route]) route = "dashboard";
+  if (NEEDS_PLAN.has(route) && !ctx.info) route = "welcome";
+  nav.querySelectorAll("a").forEach((a) => {
+    a.toggleAttribute("aria-current", a.dataset.route === route);
+  });
+  root.className = `view view-${route}`;
+  try {
+    await VIEWS[route].render(root, ctx);
+  } catch (error) {
+    root.innerHTML = `<div class="card error-card"><p>${I18n.t("errors.load")}</p><p class="muted"></p></div>`;
+    root.querySelector(".muted").textContent = error.message;
+  }
+}
+
+async function start() {
   const select = document.getElementById("language");
   const lang = I18n.detect();
   select.value = lang;
   await I18n.load(lang);
-  select.addEventListener("change", () => I18n.load(select.value).then(showHealth));
+  select.addEventListener("change", async () => {
+    await I18n.load(select.value);
+    render();
+  });
 
-  async function showHealth() {
-    const el = document.getElementById("health");
-    try {
-      const response = await fetch("/api/health");
-      const data = await response.json();
-      el.textContent = I18n.t("foundation.ok", { version: data.version });
-    } catch {
-      el.textContent = I18n.t("foundation.offline");
-    }
-  }
-  showHealth();
-})();
+  document.getElementById("demo-delete").addEventListener("click", async () => {
+    await api.deleteDemo();
+    await ctx.refreshPlan();
+    ctx.toast(I18n.t("demo.deleted"));
+    ctx.go(ctx.info ? "dashboard" : "welcome");
+  });
+
+  await ctx.refreshPlan();
+  window.addEventListener("hashchange", render);
+  render();
+}
+
+start();

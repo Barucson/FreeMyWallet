@@ -7,19 +7,28 @@
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
-  <main class="placeholder">
-    <h1>FreeMyWallet</h1>
-    <p data-i18n="foundation.message"></p>
-    <p class="muted"><span data-i18n="foundation.server"></span> <strong id="health"></strong></p>
+  <a class="skip" href="#view" data-i18n="nav.skip"></a>
+  <header class="topbar">
+    <a class="brand" href="#/dashboard"><span class="brand-mark" aria-hidden="true"></span>FreeMyWallet</a>
+    <nav id="nav" class="nav" hidden>
+      <a href="#/dashboard" data-route="dashboard" data-i18n="nav.dashboard"></a>
+      <a href="#/add" data-route="add" data-i18n="nav.add"></a>
+    </nav>
     <label class="lang">
-      <span data-i18n="common.language"></span>
+      <span class="sr-only" data-i18n="common.language"></span>
       <select id="language">
-        <option value="pt-BR">Português (Brasil)</option>
+        <option value="pt-BR">Português</option>
         <option value="en">English</option>
       </select>
     </label>
-  </main>
+  </header>
+  <div id="demo-banner" class="demo-banner" hidden>
+    <span data-i18n="demo.banner"></span>
+    <button type="button" class="btn btn-small btn-ghost" id="demo-delete" data-i18n="demo.delete"></button>
+  </div>
+  <main id="view" class="view" tabindex="-1"></main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/static/js/i18n.js"></script>
-  <script src="/static/js/app.js"></script>
+  <script type="module" src="/static/js/app.js"></script>
 </body>
 </html>

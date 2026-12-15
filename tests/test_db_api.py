@@ -82,6 +82,27 @@ def test_transactions_crud(conn, plan):
         repository.delete_transaction(conn, plan_id, tx_id)
 
 
+def test_connection_can_be_used_from_another_thread(tmp_path):
+    # FastAPI may open a request's connection in one worker thread and run the
+    # endpoint in another; this used to fail with sqlite3.ProgrammingError.
+    import threading
+
+    connection = database.connect(tmp_path / "x.db")
+    errors = []
+
+    def use():
+        try:
+            database.migrate(connection)
+        except Exception as error:  # noqa: BLE001 - surfaced by the assert below
+            errors.append(error)
+
+    worker = threading.Thread(target=use)
+    worker.start()
+    worker.join()
+    connection.close()
+    assert errors == []
+
+
 def test_settings(conn):
     repository.set_setting(conn, "language", "en")
     repository.set_setting(conn, "language", "pt-BR")

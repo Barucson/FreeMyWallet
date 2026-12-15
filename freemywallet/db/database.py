@@ -75,7 +75,11 @@ MIGRATIONS: list[str] = [
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
+    # FastAPI may open the connection (a dependency) in one worker thread and
+    # use it in another. Each request still has its own connection, used by
+    # one request at a time, so sharing it across threads is safe.
+    # A timeout waits for a concurrent writer instead of failing at once.
+    conn = sqlite3.connect(path, check_same_thread=False, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
