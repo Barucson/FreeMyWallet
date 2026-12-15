@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
@@ -28,6 +28,11 @@ def get_conn(request: Request) -> Iterator[sqlite3.Connection]:
 def get_today() -> date:
     """The engine never reads the clock itself; tests override this."""
     return date.today()
+
+
+def get_now() -> datetime:
+    """Wall-clock time, for report file names and check-in dates."""
+    return datetime.now()
 
 
 def get_active(conn: sqlite3.Connection = Depends(get_conn)) -> service.ActivePlan:
@@ -178,6 +183,108 @@ def load_demo(body: DemoIn, conn=Depends(get_conn), today: date = Depends(get_to
 @router.delete("/demo")
 def delete_demo(conn=Depends(get_conn)) -> dict:
     return {"removed": service.delete_demo(conn), "has_plan": repository.get_active_plan_id(conn) is not None}
+
+
+# ---------------------------------------------------------------- AI check-ins
+
+
+class ReportIn(BaseModel):
+    language: str = "pt-BR"
+
+
+class ResponseIn(BaseModel):
+    response: str
+
+
+class ChangesIn(BaseModel):
+    keys: list[str] = Field(default_factory=list)  # the changes the user approved
+
+
+@router.post("/checkins/report", status_code=201)
+def create_report(
+    body: ReportIn,
+    request: Request,
+    conn=Depends(get_conn),
+    current: service.ActivePlan = Depends(get_active),
+    today: date = Depends(get_today),
+    now: datetime = Depends(get_now),
+) -> dict:
+    return service.create_report(conn, current, today, now, request.app.state.paths.reports, body.language)
+
+
+@router.get("/checkins")
+def list_checkins(conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)) -> list[dict]:
+    return service.list_checkins(conn, current)
+
+
+@router.post("/checkins/import", status_code=201)
+def import_response(
+    body: ResponseIn,
+    conn=Depends(get_conn),
+    current: service.ActivePlan = Depends(get_active),
+    now: datetime = Depends(get_now),
+) -> dict:
+    try:
+        checkin_id = service.import_response(conn, current, body.response, now)
+    except ValueError as error:
+        raise _bad_request(error) from None
+    return service.checkin_detail(conn, current, checkin_id)
+
+
+@router.get("/checkins/{checkin_id}")
+def checkin_detail(
+    checkin_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
+) -> dict:
+    try:
+        return service.checkin_detail(conn, current, checkin_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="check-in not found") from None
+
+
+@router.post("/checkins/{checkin_id}/preview")
+def preview_checkin(
+    checkin_id: int,
+    body: ChangesIn,
+    conn=Depends(get_conn),
+    current: service.ActivePlan = Depends(get_active),
+    today: date = Depends(get_today),
+) -> dict:
+    try:
+        return service.preview_checkin(conn, current, checkin_id, body.keys, today)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="check-in not found") from None
+    except ValueError as error:
+        raise _edit_error(error) from None
+
+
+@router.post("/checkins/{checkin_id}/apply")
+def apply_checkin(
+    checkin_id: int,
+    body: ChangesIn,
+    conn=Depends(get_conn),
+    current: service.ActivePlan = Depends(get_active),
+    today: date = Depends(get_today),
+) -> dict:
+    try:
+        result = service.apply_checkin(conn, current, checkin_id, body.keys, today)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="check-in not found") from None
+    except ValueError as error:
+        raise _edit_error(error) from None
+    return service.plan_info(service.active(conn)) | {"result": result}
+
+
+@router.post("/checkins/{checkin_id}/reject")
+def reject_checkin(
+    checkin_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
+) -> dict:
+    try:
+        service.reject_checkin(conn, current, checkin_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="check-in not found") from None
+    except ValueError as error:
+        raise _bad_request(error) from None
+    return service.checkin_detail(conn, current, checkin_id)
 
 
 # ---------------------------------------------------------------- transactions

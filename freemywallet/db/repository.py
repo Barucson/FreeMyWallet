@@ -236,6 +236,70 @@ def _transaction(row: sqlite3.Row) -> Transaction:
     return transaction_from_dict(data)
 
 
+def transaction_ids_created_after(conn: sqlite3.Connection, plan_id: int, since: str) -> set[int]:
+    """Entries registered after ``since`` (by when they were typed in, not by
+    their date: a late entry for last week still counts as new)."""
+    rows = conn.execute(
+        "SELECT id FROM transactions WHERE plan_id = ? AND created_at > ?", (plan_id, since)
+    ).fetchall()
+    return {r["id"] for r in rows}
+
+
+# ---------------------------------------------------------------- check-ins
+# One check-in = the report sent to the AI + its answer + what was done with it.
+
+
+def add_checkin(conn: sqlite3.Connection, plan_id: int, created_at: str, report: str = "") -> int:
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO checkins (plan_id, created_at, report) VALUES (?, ?, ?)", (plan_id, created_at, report)
+        )
+    return cur.lastrowid
+
+
+def set_checkin_response(
+    conn: sqlite3.Connection, checkin_id: int, response: str, feedback: dict | None
+) -> None:
+    with conn:
+        conn.execute(
+            "UPDATE checkins SET response = ?, feedback_json = ? WHERE id = ?",
+            (response, json.dumps(feedback, ensure_ascii=False) if feedback is not None else None, checkin_id),
+        )
+
+
+def finish_checkin(
+    conn: sqlite3.Connection, checkin_id: int, result: str, plan_version_id: int | None = None
+) -> None:
+    with conn:
+        conn.execute(
+            "UPDATE checkins SET result = ?, plan_version_id = ? WHERE id = ?", (result, plan_version_id, checkin_id)
+        )
+
+
+def _checkin_dict(row: sqlite3.Row) -> dict:
+    data = dict(row)
+    data["feedback"] = json.loads(data.pop("feedback_json")) if row["feedback_json"] else None
+    return data
+
+
+_CHECKIN_SELECT = (
+    "SELECT c.*, v.version AS plan_version FROM checkins c"
+    " LEFT JOIN plan_versions v ON v.id = c.plan_version_id"
+)
+
+
+def get_checkin(conn: sqlite3.Connection, plan_id: int, checkin_id: int) -> dict:
+    row = conn.execute(f"{_CHECKIN_SELECT} WHERE c.id = ? AND c.plan_id = ?", (checkin_id, plan_id)).fetchone()
+    if row is None:
+        raise LookupError(f"check-in {checkin_id} not found")
+    return _checkin_dict(row)
+
+
+def list_checkins(conn: sqlite3.Connection, plan_id: int) -> list[dict]:
+    rows = conn.execute(f"{_CHECKIN_SELECT} WHERE c.plan_id = ? ORDER BY c.id DESC", (plan_id,)).fetchall()
+    return [_checkin_dict(r) for r in rows]
+
+
 # ---------------------------------------------------------------- goals
 
 

@@ -7,12 +7,17 @@ freemywallet/
   db/          SQLite: schema + migrations, backups, repository functions
   api/         FastAPI routes (thin: parse input, call the service, return JSON)
   service.py   glue between db and engine: create plans (ids, baseline),
-               analysis for the UI, validated transactions, sample data
+               analysis for the UI, validated transactions, sample data,
+               AI check-ins
+  report.py    the Markdown report pasted into an AI chat (pure)
+  feedback.py  reads the AI's answer: finds and validates the feedback
+               block, builds the change list, applies the chosen changes (pure)
   main.py      app factory: startup backup, migrations, static files
   demo.py      fictitious sample plan and transactions
 static/        HTML + CSS + vanilla JS (no build step)
   js/app.js    hash router; js/views/*.js one module per screen
                (planform.js: the plan form shared by the wizard and Plan > Edit)
+  js/markdown.js  small, escape-first Markdown renderer for the AI's answer
   vendor/      Chart.js 4.6.3 (MIT, chart.umd.min.js), served locally
 locales/       UI texts (pt-BR.json, en.json)
 tests/         pytest
@@ -44,6 +49,15 @@ data/          user data, created at runtime, git-ignored
 - **Chart.js is vendored** in `static/vendor/` (no CDN at runtime, works
   offline) and loaded only by the timeline screen. SHA-256 of
   `chart.umd.min.js` 4.6.3: `aa7281a46b2bee72d57d87f710ff7d4e085b6c44681b0eb79556dd2513c96ea8`.
+- **AI by copy and paste, approval per change.** No API keys and no network
+  calls: the app writes a report, the user pastes it into any chat AI and
+  pastes the answer back. Only one fenced block tagged
+  `json freemywallet-feedback` is read, validated strictly (nothing is
+  guessed or fixed), and shown as a list of changes with the new payoff. The
+  user applies all, some or none; applying creates a plan version with
+  source `llm`. The answer is always stored, and rendered with an
+  escape-first renderer, so no HTML from it reaches the page. Format:
+  [LLM_FEEDBACK_FORMAT.md](LLM_FEEDBACK_FORMAT.md).
 - **Engine first.** All business rules live in `engine/` and are covered by
   tests; see [ENGINE.md](ENGINE.md).
 
@@ -64,6 +78,13 @@ data/          user data, created at runtime, git-ignored
 | POST | `/api/plans/{id}/activate` | switch the active plan |
 | DELETE | `/api/plans/{id}` | delete a plan (another one becomes active) |
 | GET | `/api/timeline` | month by month: baseline vs actual / projected, payments per debt |
+| POST | `/api/checkins/report` | build the AI report, save it to `data/reports/`, start a check-in |
+| GET | `/api/checkins` | check-ins of the active plan, newest first |
+| POST | `/api/checkins/import` | store an AI answer and return its review (state, changes, warnings) |
+| GET | `/api/checkins/{id}` | one check-in: report, answer, review |
+| POST | `/api/checkins/{id}/preview` | payoff before / after the chosen changes, nothing saved |
+| POST | `/api/checkins/{id}/apply` | apply the chosen changes as a new plan version |
+| POST | `/api/checkins/{id}/reject` | close the check-in without changing the plan |
 | POST / DELETE | `/api/demo` | load / delete the sample plan |
 | GET / POST | `/api/transactions` | list (newest first, `?limit=`) / add |
 | PUT / DELETE | `/api/transactions/{id}` | edit / delete |

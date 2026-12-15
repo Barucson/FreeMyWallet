@@ -4,12 +4,13 @@ import * as dashboard from "./views/dashboard.js";
 import * as add from "./views/add.js";
 import * as plan from "./views/plan.js";
 import * as planEdit from "./views/planedit.js";
+import * as review from "./views/review.js";
 import * as timeline from "./views/timeline.js";
 import * as welcome from "./views/welcome.js";
 import * as wizard from "./views/wizard.js";
 
-const VIEWS = { dashboard, add, timeline, plan, "plan-edit": planEdit, welcome, setup: wizard };
-const NEEDS_PLAN = new Set(["dashboard", "add", "timeline", "plan", "plan-edit"]);
+const VIEWS = { dashboard, add, timeline, review, plan, "plan-edit": planEdit, welcome, setup: wizard };
+const NEEDS_PLAN = new Set(["dashboard", "add", "timeline", "review", "plan", "plan-edit"]);
 // Sub-pages highlight their parent in the menu.
 const NAV_PARENT = { "plan-edit": "plan" };
 
