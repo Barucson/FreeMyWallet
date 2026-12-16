@@ -89,7 +89,13 @@
       "no_such_plan": "O campo “{field}” aponta para um plano que não está no backup.",
       "plans_without_version": "Há planos sem nenhuma versão no backup: {value}.",
       "backup_inconsistent": "O backup tem dados inconsistentes e não foi importado."
-    }
+    },
+    "host_not_allowed": "Endereço não permitido. Abra o app em http://127.0.0.1.",
+    "cross_origin": "Pedido recusado: ele não veio da página do FreeMyWallet.",
+    "length_required": "Pedido recusado: tamanho desconhecido.",
+    "bad_length": "Pedido recusado: tamanho inválido.",
+    "too_large": "O arquivo é grande demais (limite de 20 MB).",
+    "json_required": "Pedido recusado: os dados precisam ser JSON."
   },
   "welcome": {
     "title": "Saia das dívidas com um plano.",

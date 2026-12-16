@@ -7,6 +7,7 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from .support import local_client
 
 from freemywallet.api.routes import get_today
 from freemywallet.config import DataPaths
@@ -19,7 +20,7 @@ TODAY = date(2026, 12, 15)
 def app_and_client(tmp_path):
     app = create_app(DataPaths(tmp_path / "data"))
     app.dependency_overrides[get_today] = lambda: TODAY
-    with TestClient(app) as test_client:
+    with local_client(app) as test_client:
         yield app, test_client
 
 
@@ -191,7 +192,7 @@ def test_import_into_an_empty_install_activates_a_plan(app_and_client, tmp_path)
         p["is_active"] = False
     other = create_app(DataPaths(tmp_path / "other"))
     other.dependency_overrides[get_today] = lambda: TODAY
-    with TestClient(other) as fresh:
+    with local_client(other) as fresh:
         assert fresh.get("/api/health").json()["has_plan"] is False
         result = fresh.post("/api/backup", json=backup).json()
         assert result["has_plan"] and result["safety_copy"]

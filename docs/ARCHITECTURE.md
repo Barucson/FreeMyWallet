@@ -28,6 +28,23 @@ data/          user data, created at runtime, git-ignored
 ## Decisions
 
 - **Local only.** The server binds to `127.0.0.1`. No accounts, no cloud.
+- **Only its own page can use it** (`freemywallet/security.py`, an ASGI
+  middleware in front of everything). Binding to 127.0.0.1 keeps other
+  computers out but not other *websites* open in the same browser, so:
+  - requests whose `Host` is not `127.0.0.1` / `localhost` get `421`
+    (stops DNS rebinding, where an attacker's domain resolves to 127.0.0.1
+    and their page reads the answers);
+  - writes (`POST`, `PUT`, `PATCH`, `DELETE`) from another origin
+    (`Origin`, `Sec-Fetch-Site`) get `403`, and a write body must be
+    `application/json` (`415`): a form or `no-cors` fetch on another site
+    can only send `text/plain`, and JSON needs a CORS preflight this server
+    never approves;
+  - bodies over 20 MB get `413`; bodies without a length get `411`;
+  - every response has a content security policy (scripts only from this
+    server), `X-Frame-Options: DENY`, `nosniff` and `no-referrer`; API
+    answers are `Cache-Control: no-store`.
+
+  Tests talk to the app as `http://127.0.0.1:8000` (`tests/support.py`).
 - **SQLite via `sqlite3`** (standard library). No ORM: the schema is small,
   and plain SQL is easy to read.
 - **Plans are versioned.** Each approved change inserts a row in

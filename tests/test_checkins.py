@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from .support import local_client
 
 from freemywallet import feedback as fb
 from freemywallet.api.routes import get_now, get_today
@@ -160,7 +161,7 @@ def app_and_client(tmp_path):
     app = create_app(DataPaths(tmp_path / "data"))
     app.dependency_overrides[get_today] = lambda: TODAY
     app.dependency_overrides[get_now] = lambda: NOW
-    with TestClient(app) as test_client:
+    with local_client(app) as test_client:
         yield app, test_client
 
 

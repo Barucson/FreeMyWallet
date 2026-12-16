@@ -4,6 +4,7 @@ import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
+from .support import local_client
 
 from freemywallet.config import DataPaths
 from freemywallet.db import database, repository
@@ -129,7 +130,7 @@ def test_backup_skips_missing_database(tmp_path):
 
 @pytest.fixture
 def client(tmp_path) -> TestClient:
-    with TestClient(create_app(DataPaths(tmp_path / "data"))) as test_client:
+    with local_client(create_app(DataPaths(tmp_path / "data"))) as test_client:
         yield test_client
 
 
@@ -141,10 +142,10 @@ def test_health_and_static_files(client):
 
 def test_startup_creates_data_folders_and_backups(tmp_path):
     paths = DataPaths(tmp_path / "data")
-    with TestClient(create_app(paths)):
+    with local_client(create_app(paths)):
         pass
     assert paths.database.exists() and paths.reports.is_dir()
-    with TestClient(create_app(paths)):
+    with local_client(create_app(paths)):
         pass
     assert len(list(paths.backups.glob("*.db"))) == 1
 

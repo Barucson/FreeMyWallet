@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from .support import local_client
 
 from freemywallet.api.routes import get_today
 from freemywallet.config import DataPaths
@@ -17,7 +18,7 @@ TODAY = date(2026, 12, 15)  # payday (5th business day) of 2026-12 is the 7th
 def client(tmp_path) -> TestClient:
     app = create_app(DataPaths(tmp_path / "data"))
     app.dependency_overrides[get_today] = lambda: TODAY
-    with TestClient(app) as test_client:
+    with local_client(app) as test_client:
         yield test_client
 
 

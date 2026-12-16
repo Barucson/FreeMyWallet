@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from .api.routes import invalid_detail, router
 from .config import BACKUPS_TO_KEEP, LOCALES_DIR, STATIC_DIR, DataPaths, default_data_paths
 from .db import database
+from .security import LocalOnlyMiddleware
 
 log = logging.getLogger("freemywallet")
 
@@ -37,6 +38,9 @@ def create_app(paths: DataPaths | None = None, *, backup_on_start: bool = True) 
 
     app = FastAPI(title="FreeMyWallet", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
     app.state.paths = paths
+    # Outermost layer: refuses foreign hosts, cross-site writes and huge
+    # bodies before anything else runs, and adds the security headers.
+    app.add_middleware(LocalOnlyMiddleware)
     app.include_router(router)
 
     @app.exception_handler(RequestValidationError)

@@ -8,6 +8,7 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from .support import local_client
 
 from freemywallet.api.routes import get_today
 from freemywallet.config import LOCALES_DIR, DataPaths
@@ -26,7 +27,7 @@ NOT_FOUND_CODES = ["no_active_plan", "plan_not_found", "version_not_found", "che
 def client(tmp_path) -> TestClient:
     app = create_app(DataPaths(tmp_path / "data"), backup_on_start=False)
     app.dependency_overrides[get_today] = lambda: TODAY
-    with TestClient(app) as test_client:
+    with local_client(app) as test_client:
         yield test_client
 
 
