@@ -155,8 +155,8 @@ def test_validate_transaction_against_plan(plan):
     ok = transaction_from_dict({**base, "type": "lump_sum_payment", "debt_id": "demo-reserve"})
     assert validate_transaction(ok, plan) == []
     wrong_kind = transaction_from_dict({**base, "type": "lump_sum_payment", "debt_id": "demo-card"})
-    assert validate_transaction(wrong_kind, plan) == ["lump_sum_payment needs a lump_sum debt"]
+    assert validate_transaction(wrong_kind, plan) == [{"code": "needs_lump_sum_debt", "type": "lump_sum_payment"}]
     unknown = transaction_from_dict({**base, "type": "allowance_expense", "category": "Viagem"})
-    assert validate_transaction(unknown, plan) == ["unknown category: Viagem"]
+    assert validate_transaction(unknown, plan) == [{"code": "unknown_category", "value": "Viagem"}]
     missing_fixed = transaction_from_dict({**base, "type": "fixed_expense_paid", "fixed_expense_id": "gym"})
-    assert validate_transaction(missing_fixed, plan) == ["unknown fixed expense: gym"]
+    assert validate_transaction(missing_fixed, plan) == [{"code": "unknown_fixed_expense", "value": "gym"}]

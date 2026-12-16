@@ -42,6 +42,16 @@ data/          user data, created at runtime, git-ignored
   dependency, which tests override to pin the date.
 - **Sample data** is the same fictitious plan the tests use, shifted to start
   in the current month so the dashboard is meaningful on any day.
+- **Errors are codes, not sentences.** Bad input raises `InputError`
+  (`freemywallet/engine/errors.py`, a `ValueError`) holding one or more
+  issues such as `{"code": "not_cents", "field": "debts[1].amount"}`. The API
+  answers `422` with `{"code": "invalid", "errors": [...], "message": ...}`;
+  FastAPI's own request errors are converted to the same shape, and a `404`
+  carries a code such as `transaction_not_found`. The UI writes the sentence
+  from `errors.v.<code>` and turns the field path into a label from
+  `fields.*` ("Debt 2 › Amount"). `message` is the English text, for people
+  calling the API directly. A test checks every code has a translation in
+  both languages.
 - **Editing never breaks entries.** An edit that would orphan registered
   entries (removing a debt, fixed bill or category that has entries, or
   changing a debt's kind) is refused with a code the UI translates. Renaming

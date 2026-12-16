@@ -102,7 +102,9 @@ def test_invalid_plan_is_rejected(client):
     plan["debts"][1]["name"] = "cartão"  # duplicate name, ignoring case
     response = client.post("/api/plans", json={"plan": plan})
     assert response.status_code == 422
-    assert "duplicate debt name" in response.json()["detail"]
+    detail = response.json()["detail"]
+    assert detail["errors"] == [{"code": "duplicate_debt_name", "value": "cartão"}]
+    assert "duplicate debt name" in detail["message"]  # English text for direct API users
 
 
 def test_demo_load_and_delete(client):
@@ -133,7 +135,8 @@ def test_transactions_crud_and_validation(client):
     assert client.get("/api/analysis").json()["cycle"]["spent"] == 2_500
 
     unknown = client.post("/api/transactions", json={**expense, "category": "Viagem"})
-    assert unknown.status_code == 422 and "unknown category" in unknown.json()["detail"]
+    assert unknown.status_code == 422
+    assert unknown.json()["detail"]["errors"] == [{"code": "unknown_category", "value": "Viagem"}]
     assert client.post("/api/transactions", json={**expense, "amount": 25.0}).status_code == 422
 
     updated = client.put(f"/api/transactions/{tx_id}", json={**expense, "amount": 3_000})

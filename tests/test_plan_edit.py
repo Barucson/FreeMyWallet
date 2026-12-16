@@ -146,7 +146,9 @@ def test_invalid_plan_is_rejected(client):
     info = create(client)
     response = client.put("/api/plan", json={"plan": info["plan"] | {"allowance": 1.5}})
     assert response.status_code == 422
-    assert isinstance(response.json()["detail"], str)
+    detail = response.json()["detail"]
+    assert detail["code"] == "invalid"
+    assert detail["errors"] == [{"code": "not_cents", "field": "allowance"}]
 
 
 # ---------------------------------------------------------------- versions

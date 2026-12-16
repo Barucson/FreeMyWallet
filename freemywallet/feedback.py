@@ -25,6 +25,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .engine.errors import InputError
 from .engine.months import is_month
 
 SCHEMA_VERSION = 1
@@ -325,7 +326,7 @@ def apply_changes(plan: dict, changes: list[Change], keys: set[str]) -> tuple[di
     known = {c.key for c in changes}
     unknown = keys - known
     if unknown:
-        raise ValueError(f"unknown change: {', '.join(sorted(unknown))}")
+        raise InputError("unknown_change", value=", ".join(sorted(unknown)))
     result = copy.deepcopy(plan)
     reset = False
     for change in changes:

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from .. import __version__, service
 from ..config import BACKUPS_TO_KEEP
 from ..db import database, repository, transfer
+from ..engine.errors import InputError
 
 router = APIRouter(prefix="/api")
 
@@ -41,11 +42,23 @@ def get_active(conn: sqlite3.Connection = Depends(get_conn)) -> service.ActivePl
     try:
         return service.active(conn)
     except LookupError:
-        raise HTTPException(status_code=404, detail="no active plan") from None
+        raise _not_found("no_active_plan", "no active plan") from None
 
 
 def _bad_request(error: ValueError) -> HTTPException:
+    # Input errors carry translatable issues; the English message is kept for
+    # anyone reading the API directly.
+    if isinstance(error, InputError):
+        return HTTPException(status_code=422, detail=invalid_detail(error.issues, str(error)))
     return HTTPException(status_code=422, detail=str(error))
+
+
+def invalid_detail(issues: list[dict], message: str) -> dict:
+    return {"code": "invalid", "message": message, "errors": issues}
+
+
+def _not_found(code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=404, detail={"code": code, "message": message})
 
 
 # ---------------------------------------------------------------- plans
@@ -144,7 +157,7 @@ def revert_version(
     except ValueError as error:
         raise _edit_error(error) from None
     except LookupError:
-        raise HTTPException(status_code=404, detail="plan version not found") from None
+        raise _not_found("version_not_found", "plan version not found") from None
     return service.plan_info(service.active(conn))
 
 
@@ -163,7 +176,7 @@ def activate_plan(plan_id: int, conn=Depends(get_conn)) -> dict:
     try:
         service.activate_plan(conn, plan_id)
     except LookupError:
-        raise HTTPException(status_code=404, detail="plan not found") from None
+        raise _not_found("plan_not_found", "plan not found") from None
     return service.plan_info(service.active(conn))
 
 
@@ -172,7 +185,7 @@ def delete_plan(plan_id: int, conn=Depends(get_conn)) -> dict:
     try:
         service.delete_plan(conn, plan_id)
     except LookupError:
-        raise HTTPException(status_code=404, detail="plan not found") from None
+        raise _not_found("plan_not_found", "plan not found") from None
     return {"has_plan": repository.get_active_plan_id(conn) is not None}
 
 
@@ -240,7 +253,7 @@ def checkin_detail(
     try:
         return service.checkin_detail(conn, current, checkin_id)
     except LookupError:
-        raise HTTPException(status_code=404, detail="check-in not found") from None
+        raise _not_found("checkin_not_found", "check-in not found") from None
 
 
 @router.post("/checkins/{checkin_id}/preview")
@@ -254,7 +267,7 @@ def preview_checkin(
     try:
         return service.preview_checkin(conn, current, checkin_id, body.keys, today)
     except LookupError:
-        raise HTTPException(status_code=404, detail="check-in not found") from None
+        raise _not_found("checkin_not_found", "check-in not found") from None
     except ValueError as error:
         raise _edit_error(error) from None
 
@@ -270,7 +283,7 @@ def apply_checkin(
     try:
         result = service.apply_checkin(conn, current, checkin_id, body.keys, today)
     except LookupError:
-        raise HTTPException(status_code=404, detail="check-in not found") from None
+        raise _not_found("checkin_not_found", "check-in not found") from None
     except ValueError as error:
         raise _edit_error(error) from None
     return service.plan_info(service.active(conn)) | {"result": result}
@@ -283,7 +296,7 @@ def reject_checkin(
     try:
         service.reject_checkin(conn, current, checkin_id)
     except LookupError:
-        raise HTTPException(status_code=404, detail="check-in not found") from None
+        raise _not_found("checkin_not_found", "check-in not found") from None
     except ValueError as error:
         raise _bad_request(error) from None
     return service.checkin_detail(conn, current, checkin_id)
@@ -334,7 +347,7 @@ def update_transaction(
     except ValueError as error:
         raise _bad_request(error) from None
     except LookupError:
-        raise HTTPException(status_code=404, detail="transaction not found") from None
+        raise _not_found("transaction_not_found", "transaction not found") from None
 
 
 @router.delete("/transactions/{tx_id}", status_code=204)
@@ -344,7 +357,7 @@ def delete_transaction(
     try:
         service.delete_transaction(conn, current, tx_id)
     except LookupError:
-        raise HTTPException(status_code=404, detail="transaction not found") from None
+        raise _not_found("transaction_not_found", "transaction not found") from None
 
 
 # ---------------------------------------------------------------- settings and backup
@@ -437,7 +450,7 @@ def update_goal(goal_id: int, goal: GoalIn, conn: sqlite3.Connection = Depends(g
     try:
         repository.update_goal(conn, goal_id, goal.name.strip(), goal.amount, goal.priority, goal.note)
     except LookupError:
-        raise HTTPException(status_code=404, detail="goal not found") from None
+        raise _not_found("goal_not_found", "goal not found") from None
     return {"id": goal_id, **goal.model_dump()}
 
 
@@ -446,4 +459,4 @@ def delete_goal(goal_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> N
     try:
         repository.delete_goal(conn, goal_id)
     except LookupError:
-        raise HTTPException(status_code=404, detail="goal not found") from None
+        raise _not_found("goal_not_found", "goal not found") from None

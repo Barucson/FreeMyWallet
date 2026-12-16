@@ -1,4 +1,4 @@
-// Thin wrapper over the local HTTP API. Errors carry the server's message.
+// Thin wrapper over the local HTTP API. Errors carry a translated message.
 
 async function request(method, url, body) {
   const options = { method, headers: {} };
@@ -10,17 +10,54 @@ async function request(method, url, body) {
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    // A detail with a "code" is a known problem the UI can explain in its own
-    // language; a plain string is shown as it comes.
-    const detail = data?.detail;
-    const message = detail?.code
-      ? I18n.t(`errors.${detail.code}`, detail)
-      : typeof detail === "string" ? detail : I18n.t("errors.generic");
-    const error = new Error(message);
+    const error = new Error(describe(data?.detail));
     error.status = response.status;
     throw error;
   }
   return data;
+}
+
+// Server errors come with codes, never with text to show: the UI writes the
+// sentence in its own language. Shapes (see freemywallet/engine/errors.py):
+//   {code: "invalid", errors: [{code, field?, where?, ...params}], message}
+//   {code: "debt_in_use", name}           (one known problem)
+//   "some text"                           (unexpected; shown as it comes)
+function describe(detail) {
+  if (Array.isArray(detail?.errors) && detail.errors.length) {
+    return detail.errors.map(describeIssue).join(" ");
+  }
+  if (detail?.code) return translated(`errors.${detail.code}`, detail);
+  return typeof detail === "string" ? detail : I18n.t("errors.generic");
+}
+
+function describeIssue(issue) {
+  const params = { ...issue };
+  if (issue.field) params.field = fieldLabel(issue.field);
+  if (issue.type) params.type = translated(`add.types.${issue.type}`, {}, issue.type);
+  const text = translated(`errors.v.${issue.code}`, params);
+  return issue.where ? `${fieldLabel(issue.where)}: ${text}` : text;
+}
+
+// I18n.t returns the key itself when there is no text for it.
+function translated(key, params, fallback = I18n.t("errors.generic")) {
+  const text = I18n.t(key, params);
+  return text === key ? fallback : text;
+}
+
+// "debts[1].installments[2030-05]" -> "Dívida 2 › Parcelas 2030-05".
+// Unknown names stay as they are; list positions count from 1.
+export function fieldLabel(path) {
+  const parts = [];
+  for (const [, name, index] of String(path).matchAll(/([^.[\]]+)|\[([^\]]*)\]/g)) {
+    if (name !== undefined) {
+      parts.push(translated(`fields.${name}`, {}, name));
+    } else {
+      const position = /^\d+$/.test(index) ? String(Number(index) + 1) : index;
+      if (parts.length) parts[parts.length - 1] += ` ${position}`;
+      else parts.push(position);
+    }
+  }
+  return parts.join(" › ");
 }
 
 export const api = {

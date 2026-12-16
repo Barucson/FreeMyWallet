@@ -2,7 +2,8 @@
 
 Routes stay thin and the engine stays pure; everything that needs both a
 connection and a calculation lives here. Errors meant for the user are raised
-as ``ValueError`` (bad input) or ``LookupError`` (missing data).
+as ``InputError`` (bad input, translatable; see ``engine/errors.py``) or
+``LookupError`` (missing data).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from .engine import (
     transaction_to_dict,
     validate_transaction,
 )
+from .engine.errors import InputError
 from .engine.models import TX_NEW_CARD_PURCHASE, Category, Plan
 from .engine.months import add_months, month_of, months_between
 from .report import build_report
@@ -116,7 +118,7 @@ def create_plan(
     for tx in txs:
         errors = validate_transaction(tx, plan)
         if errors:
-            raise ValueError("; ".join(errors))
+            raise InputError.of(errors)
     # The baseline is the plan as created, before anything happened: it is the
     # yardstick for "ahead / late" from now on.
     baseline = create_baseline(plan, [], today)
@@ -267,7 +269,7 @@ def _edited(current: ActivePlan, data: dict, category_renames: dict[str, str] | 
     new_names = {c.name for c in plan.categories}
     for old, new in renames.items():
         if not isinstance(old, str) or not isinstance(new, str) or old not in old_names or new not in new_names:
-            raise ValueError(f"invalid category rename: {old} -> {new}")
+            raise InputError("invalid_rename", old=str(old), new=str(new))
     txs = [
         dataclasses.replace(tx, category=renames[tx.category]) if tx.category in renames else tx
         for tx in current.transactions
@@ -476,9 +478,9 @@ def import_response(conn: sqlite3.Connection, current: ActivePlan, text: str, no
     is always kept, even when it has no valid feedback block."""
     text = (text or "").strip()
     if not text:
-        raise ValueError("the response is empty")
+        raise InputError("response_empty")
     if len(text) > MAX_RESPONSE_CHARS:
-        raise ValueError(f"the response is too long (more than {MAX_RESPONSE_CHARS} characters)")
+        raise InputError("response_too_long", maximum=MAX_RESPONSE_CHARS)
     checkins = repository.list_checkins(conn, current.id)
     if checkins and not checkins[0]["response"] and checkins[0]["result"] == "none":
         checkin_id = checkins[0]["id"]
@@ -549,9 +551,9 @@ def _chosen(conn: sqlite3.Connection, current: ActivePlan, checkin_id: int, keys
     checkin = repository.get_checkin(conn, current.id, checkin_id)
     review = _review(checkin, current.plan)
     if review["state"] != "ready":
-        raise ValueError(f"this check-in has nothing to apply (state: {review['state']})")
+        raise InputError("nothing_to_apply", state=review["state"])
     if not keys:
-        raise ValueError("choose at least one change")
+        raise InputError("no_change_chosen")
     data, reset = fb.apply_changes(plan_to_dict(current.plan), review["changes"], set(keys))
     return checkin, review["changes"], data, reset
 
@@ -582,9 +584,9 @@ def apply_checkin(
 def reject_checkin(conn: sqlite3.Connection, current: ActivePlan, checkin_id: int) -> None:
     checkin = repository.get_checkin(conn, current.id, checkin_id)
     if checkin["result"] in FINISHED:
-        raise ValueError("this check-in is already closed")
+        raise InputError("checkin_closed")
     if not checkin["response"]:
-        raise ValueError("this check-in has no response yet")
+        raise InputError("checkin_without_response")
     repository.finish_checkin(conn, checkin_id, "rejected")
 
 
@@ -597,7 +599,7 @@ def _parse_transaction(plan: Plan, data: dict) -> Any:
     tx = transaction_from_dict(data)
     errors = validate_transaction(tx, plan)
     if errors:
-        raise ValueError("; ".join(errors))
+        raise InputError.of(errors)
     return tx
 
 

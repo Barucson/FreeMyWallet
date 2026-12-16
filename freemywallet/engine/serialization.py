@@ -2,7 +2,8 @@
 
 Parsing is strict on purpose: money must be an integer number of cents
 (``True`` and ``12.5`` are rejected), months must be ``YYYY-MM``. Errors are
-raised as ``ValueError`` with a message that names the offending field.
+raised as ``InputError`` (a ``ValueError``) with a code the UI translates and
+the path of the offending field.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from .models import (
     StatusThresholds,
     Transaction,
 )
+from .errors import InputError
 from .months import PAYDAY_BUSINESS_DAY, PAYDAY_FIXED_DAY, PAYDAY_KINDS, is_month
 
 # Type-specific transaction fields (on top of type, date, month, amount, note, id).
@@ -53,32 +55,32 @@ TX_FIELDS: dict[str, tuple[str, ...]] = {
 # ---------------------------------------------------------------- primitives
 
 
-def _integer(value: Any, name: str, *, minimum: int | None = 0, what: str = "an integer") -> int:
+def _integer(value: Any, name: str, *, minimum: int | None = 0, code: str = "not_integer") -> int:
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be {what}")
+        raise InputError(code, field=name)
     if minimum is not None and value < minimum:
-        raise ValueError(f"{name} must be >= {minimum}")
+        raise InputError("too_small", field=name, minimum=minimum)
     return value
 
 
 def _cents(value: Any, name: str, *, minimum: int | None = 0) -> int:
-    return _integer(value, name, minimum=minimum, what="an integer number of cents")
+    return _integer(value, name, minimum=minimum, code="not_cents")
 
 
 def _text(value: Any, name: str, *, required: bool = True) -> str:
     if value is None and not required:
         return ""
     if not isinstance(value, str):
-        raise ValueError(f"{name} must be a string")
+        raise InputError("not_text", field=name)
     value = value.strip()
     if required and not value:
-        raise ValueError(f"{name} must not be empty")
+        raise InputError("empty", field=name)
     return value
 
 
 def _month(value: Any, name: str) -> str:
     if not is_month(value):
-        raise ValueError(f"{name} must be a month in the format YYYY-MM")
+        raise InputError("not_month", field=name)
     return value
 
 
@@ -88,18 +90,18 @@ def _date(value: Any, name: str) -> date:
     try:
         return date.fromisoformat(value)
     except (TypeError, ValueError):
-        raise ValueError(f"{name} must be a date in the format YYYY-MM-DD") from None
+        raise InputError("not_date", field=name) from None
 
 
 def _dict(value: Any, name: str) -> dict:
     if not isinstance(value, dict):
-        raise ValueError(f"{name} must be an object")
+        raise InputError("not_object", field=name)
     return value
 
 
 def _list(value: Any, name: str) -> list:
     if not isinstance(value, list):
-        raise ValueError(f"{name} must be a list")
+        raise InputError("not_list", field=name)
     return value
 
 
@@ -111,12 +113,12 @@ def plan_from_dict(data: dict) -> Plan:
     payday_data = _dict(data.get("payday", {}), "payday")
     kind = payday_data.get("kind", PAYDAY_FIXED_DAY)
     if kind not in PAYDAY_KINDS:
-        raise ValueError(f"payday.kind must be one of {', '.join(PAYDAY_KINDS)}")
+        raise InputError("not_one_of", field="payday.kind", options=", ".join(PAYDAY_KINDS))
     day = _integer(payday_data.get("day"), "payday.day", minimum=1)
     if kind == PAYDAY_FIXED_DAY and day > 31:
-        raise ValueError("payday.day must be between 1 and 31")
+        raise InputError("out_of_range", field="payday.day", minimum=1, maximum=31)
     if kind == PAYDAY_BUSINESS_DAY and day > 23:
-        raise ValueError("payday.day must be between 1 and 23 for a business-day rule")
+        raise InputError("out_of_range_business_day", field="payday.day", minimum=1, maximum=23)
 
     fixed = [
         FixedExpense(
@@ -146,7 +148,7 @@ def plan_from_dict(data: dict) -> Plan:
     )
     currency = _text(data.get("currency", "BRL"), "currency").upper()
     if len(currency) != 3 or not currency.isalpha():
-        raise ValueError("currency must be a 3-letter ISO 4217 code (e.g. BRL, USD)")
+        raise InputError("currency", field="currency")
 
     plan = Plan(
         name=_text(data.get("name"), "name"),
@@ -164,7 +166,7 @@ def plan_from_dict(data: dict) -> Plan:
     )
     errors = validate_plan(plan)
     if errors:
-        raise ValueError("; ".join(errors))
+        raise InputError.of(errors)
     return plan
 
 
@@ -172,12 +174,12 @@ def _debt_from_dict(d: Any, i: int) -> Debt:
     d = _dict(d, f"debts[{i}]")
     kind = d.get("kind")
     if kind not in DEBT_KINDS:
-        raise ValueError(f"debts[{i}].kind must be one of {', '.join(DEBT_KINDS)}")
+        raise InputError("not_one_of", field=f"debts[{i}].kind", options=", ".join(DEBT_KINDS))
     installments: dict[str, int] = {}
     amount = 0
     if kind == INSTALLMENTS:
         for month, value in _dict(d.get("installments", {}), f"debts[{i}].installments").items():
-            installments[_month(month, f"debts[{i}].installments key")] = _cents(
+            installments[_month(month, f"debts[{i}].installments[{month}]")] = _cents(
                 value, f"debts[{i}].installments[{month}]"
             )
     else:
@@ -191,29 +193,30 @@ def _debt_from_dict(d: Any, i: int) -> Debt:
     )
 
 
-def validate_plan(plan: Plan) -> list[str]:
-    """Rules that involve more than one field. Returns a list of error messages."""
-    errors: list[str] = []
+def validate_plan(plan: Plan) -> list[dict]:
+    """Rules that involve more than one field. Returns the issues found
+    (see ``errors.py``); an empty list means the plan is valid."""
+    errors: list[dict] = []
 
-    def unique(values: list[str], label: str) -> None:
+    def unique(values: list[str], code: str) -> None:
         seen: set[str] = set()
         for v in values:
             key = v.casefold()
             if key in seen:
-                errors.append(f"duplicate {label}: {v}")
+                errors.append({"code": code, "value": v})
             seen.add(key)
 
     # Names must be unique because the LLM feedback refers to debts and fixed
     # expenses by name.
-    unique([d.id for d in plan.debts], "debt id")
-    unique([d.name for d in plan.debts], "debt name")
-    unique([f.id for f in plan.fixed_expenses], "fixed expense id")
-    unique([f.name for f in plan.fixed_expenses], "fixed expense name")
-    unique([c.name for c in plan.categories], "category name")
+    unique([d.id for d in plan.debts], "duplicate_debt_id")
+    unique([d.name for d in plan.debts], "duplicate_debt_name")
+    unique([f.id for f in plan.fixed_expenses], "duplicate_fixed_id")
+    unique([f.name for f in plan.fixed_expenses], "duplicate_fixed_name")
+    unique([c.name for c in plan.categories], "duplicate_category_name")
     known = {d.id for d in plan.debts}
     for debt_id in plan.priority:
         if debt_id not in known:
-            errors.append(f"priority refers to unknown debt id: {debt_id}")
+            errors.append({"code": "unknown_priority_debt", "value": debt_id})
     return errors
 
 
@@ -248,11 +251,11 @@ def transaction_from_dict(data: dict) -> Transaction:
     data = _dict(data, "transaction")
     tx_type = data.get("type")
     if tx_type not in TX_TYPES:
-        raise ValueError(f"type must be one of {', '.join(TX_TYPES)}")
+        raise InputError("not_one_of", field="type", options=", ".join(TX_TYPES))
     if tx_type == TX_BALANCE_ADJUSTMENT:
         amount = _cents(data.get("amount"), "amount", minimum=None)
         if amount == 0:
-            raise ValueError("amount must not be zero")
+            raise InputError("zero", field="amount")
     else:
         amount = _cents(data.get("amount"), "amount", minimum=1)
 
@@ -276,38 +279,39 @@ def transaction_from_dict(data: dict) -> Transaction:
     if "method" in fields:
         method = data.get("method", "pix")
         if method not in PAYMENT_METHODS:
-            raise ValueError(f"method must be one of {', '.join(PAYMENT_METHODS)}")
+            raise InputError("not_one_of", field="method", options=", ".join(PAYMENT_METHODS))
         tx.method = method
     if "discount" in fields:
         tx.discount = _cents(data.get("discount", 0), "discount")
     if "months" in fields:
         months = _dict(data.get("months") or {}, "months")
-        tx.months = {_month(m, "months key"): _cents(v, f"months[{m}]", minimum=1) for m, v in sorted(months.items())}
+        tx.months = {_month(m, f"months[{m}]"): _cents(v, f"months[{m}]", minimum=1) for m, v in sorted(months.items())}
         if tx.months and sum(tx.months.values()) != tx.amount + tx.discount:
-            raise ValueError("months must add up to amount + discount")
+            raise InputError("months_sum")
     if "installments_count" in fields:
         tx.installments_count = _integer(data.get("installments_count"), "installments_count", minimum=1)
         if tx.installments_count > 120:
-            raise ValueError("installments_count must be at most 120")
+            raise InputError("too_large", field="installments_count", maximum=120)
     if "first_month" in fields:
         tx.first_month = _month(data.get("first_month"), "first_month")
     return tx
 
 
-def validate_transaction(tx: Transaction, plan: Plan) -> list[str]:
-    errors: list[str] = []
+def validate_transaction(tx: Transaction, plan: Plan) -> list[dict]:
+    """Check a parsed transaction against a plan. Returns the issues found."""
+    errors: list[dict] = []
     if tx.debt_id is not None:
         debt = plan.debt_by_id(tx.debt_id)
         if debt is None:
-            errors.append(f"unknown debt: {tx.debt_id}")
+            errors.append({"code": "unknown_debt", "value": tx.debt_id})
         elif tx.type in (TX_INSTALLMENT_PAID, TX_PREPAYMENT, TX_NEW_CARD_PURCHASE) and debt.kind != INSTALLMENTS:
-            errors.append(f"{tx.type} needs an installments debt")
+            errors.append({"code": "needs_installments_debt", "type": tx.type})
         elif tx.type == TX_LUMP_SUM_PAYMENT and debt.kind != LUMP_SUM:
-            errors.append("lump_sum_payment needs a lump_sum debt")
+            errors.append({"code": "needs_lump_sum_debt", "type": tx.type})
     if tx.fixed_expense_id is not None and not any(f.id == tx.fixed_expense_id for f in plan.fixed_expenses):
-        errors.append(f"unknown fixed expense: {tx.fixed_expense_id}")
+        errors.append({"code": "unknown_fixed_expense", "value": tx.fixed_expense_id})
     if tx.category is not None and not any(c.name == tx.category for c in plan.categories):
-        errors.append(f"unknown category: {tx.category}")
+        errors.append({"code": "unknown_category", "value": tx.category})
     return errors
 
 

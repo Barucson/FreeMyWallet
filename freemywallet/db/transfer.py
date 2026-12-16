@@ -13,6 +13,7 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
+from ..engine.errors import InputError
 from ..engine.serialization import (
     baseline_from_dict,
     baseline_to_dict,
@@ -68,11 +69,11 @@ def _is_int(value: Any) -> bool:
 
 
 class _Reader:
-    """Small helpers that raise ValueError with the path of the bad field."""
+    """Small helpers that raise ``InputError`` with the path of the bad field."""
 
     def __init__(self, item: Any, path: str) -> None:
         if not isinstance(item, dict):
-            raise ValueError(f"{path}: must be an object")
+            raise InputError("not_object", field=path)
         self.item, self.path = item, path
 
     def int(self, key: str, *, minimum: int | None = None, nullable: bool = False) -> int | None:
@@ -80,19 +81,19 @@ class _Reader:
         if value is None and nullable:
             return None
         if not _is_int(value) or (minimum is not None and value < minimum):
-            raise ValueError(f"{self.path}.{key}: must be a whole number")
+            raise InputError("not_integer", field=f"{self.path}.{key}")
         return value
 
     def text(self, key: str, *, default: str | None = None) -> str:
         value = self.item.get(key, default)
         if not isinstance(value, str):
-            raise ValueError(f"{self.path}.{key}: must be a text")
+            raise InputError("not_text", field=f"{self.path}.{key}")
         return value
 
     def bool(self, key: str) -> bool:
         value = self.item.get(key, False)
         if not isinstance(value, bool):
-            raise ValueError(f"{self.path}.{key}: must be true or false")
+            raise InputError("not_bool", field=f"{self.path}.{key}")
         return value
 
     def obj(self, key: str, *, nullable: bool = False) -> dict | None:
@@ -100,30 +101,32 @@ class _Reader:
         if value is None and nullable:
             return None
         if not isinstance(value, dict):
-            raise ValueError(f"{self.path}.{key}: must be an object")
+            raise InputError("not_object", field=f"{self.path}.{key}")
         return value
 
     def parse(self, key: str, parser):
         try:
             return parser(self.obj(key))
-        except ValueError as error:
-            raise ValueError(f"{self.path}.{key}: {error}") from None
+        except InputError as error:
+            raise error.inside(f"{self.path}.{key}") from None
+        except ValueError:
+            raise InputError("invalid_value", field=f"{self.path}.{key}") from None
 
 
 def _list(data: dict, key: str) -> list:
     value = data.get(key, [])
     if not isinstance(value, list):
-        raise ValueError(f"{key}: must be a list")
+        raise InputError("not_list", field=key)
     return value
 
 
 def read_backup(data: Any) -> dict:
     """Validate a backup and return it normalized (ready to insert).
-    Raises ValueError naming the first problem found."""
+    Raises ``InputError`` naming the first problem found."""
     if not isinstance(data, dict) or data.get("format") != FORMAT:
-        raise ValueError("this is not a FreeMyWallet backup file")
+        raise InputError("not_backup")
     if data.get("format_version") != FORMAT_VERSION:
-        raise ValueError(f"unsupported backup version: {data.get('format_version')}")
+        raise InputError("backup_version", value=str(data.get("format_version")))
 
     plans = []
     for i, item in enumerate(_list(data, "plans")):
@@ -132,9 +135,9 @@ def read_backup(data: Any) -> dict:
                       "is_demo": r.bool("is_demo"), "created_at": r.text("created_at")})
     plan_ids = {p["id"] for p in plans}
     if len(plan_ids) != len(plans):
-        raise ValueError("plans: repeated id")
+        raise InputError("repeated_id", field="plans")
     if sum(p["is_active"] for p in plans) > 1:
-        raise ValueError("plans: more than one active plan")
+        raise InputError("several_active_plans", field="plans")
     if plans and not any(p["is_active"] for p in plans):
         plans[-1]["is_active"] = True
 
@@ -147,35 +150,35 @@ def read_backup(data: Any) -> dict:
             "plan": r.parse("data", plan_from_dict), "baseline": r.parse("baseline", baseline_from_dict),
         }
         if version["plan_id"] not in plan_ids:
-            raise ValueError(f"plan_versions[{i}].plan_id: no such plan")
+            raise InputError("no_such_plan", field=f"plan_versions[{i}].plan_id")
         versions.append(version)
         if version["version"] >= latest.get(version["plan_id"], {"version": 0})["version"]:
             latest[version["plan_id"]] = version
     if len({v["id"] for v in versions}) != len(versions) or len({(v["plan_id"], v["version"]) for v in versions}) != len(versions):
-        raise ValueError("plan_versions: repeated id or version number")
+        raise InputError("repeated_version", field="plan_versions")
     missing = plan_ids - set(latest)
     if missing:
-        raise ValueError(f"plans without any version: {sorted(missing)}")
+        raise InputError("plans_without_version", value=", ".join(map(str, sorted(missing))))
 
     transactions = []
     for i, item in enumerate(_list(data, "transactions")):
         r = _Reader(item, f"transactions[{i}]")
         plan_id = r.int("plan_id")
         if plan_id not in plan_ids:
-            raise ValueError(f"transactions[{i}].plan_id: no such plan")
+            raise InputError("no_such_plan", field=f"transactions[{i}].plan_id")
         fields = {**(r.obj("details") or {}), "type": r.text("type"), "date": r.text("date"),
                   "month": r.text("month"), "amount": r.int("amount"), "note": r.text("note", default="")}
         try:
             tx = transaction_from_dict(fields)
-        except ValueError as error:
-            raise ValueError(f"transactions[{i}]: {error}") from None
+        except InputError as error:
+            raise error.inside(f"transactions[{i}]") from None
         errors = validate_transaction(tx, latest[plan_id]["plan"])
         if errors:
-            raise ValueError(f"transactions[{i}]: {'; '.join(errors)}")
+            raise InputError.of(errors).inside(f"transactions[{i}]")
         transactions.append({"id": r.int("id", minimum=1), "plan_id": plan_id, "tx": tx,
                              "created_at": r.text("created_at")})
     if len({t["id"] for t in transactions}) != len(transactions):
-        raise ValueError("transactions: repeated id")
+        raise InputError("repeated_id", field="transactions")
 
     version_ids = {v["id"] for v in versions}
     checkins = []
@@ -188,9 +191,9 @@ def read_backup(data: Any) -> dict:
             "plan_version_id": r.int("plan_version_id", nullable=True),
         }
         if checkin["plan_id"] not in plan_ids:
-            raise ValueError(f"checkins[{i}].plan_id: no such plan")
+            raise InputError("no_such_plan", field=f"checkins[{i}].plan_id")
         if checkin["result"] not in CHECKIN_RESULTS:
-            raise ValueError(f"checkins[{i}].result: must be one of {', '.join(CHECKIN_RESULTS)}")
+            raise InputError("not_one_of", field=f"checkins[{i}].result", options=", ".join(CHECKIN_RESULTS))
         if checkin["plan_version_id"] is not None and checkin["plan_version_id"] not in version_ids:
             checkin["plan_version_id"] = None
         checkins.append(checkin)
@@ -204,7 +207,7 @@ def read_backup(data: Any) -> dict:
 
     settings = data.get("settings", {})
     if not isinstance(settings, dict):
-        raise ValueError("settings: must be an object")
+        raise InputError("not_object", field="settings")
 
     return {"plans": plans, "versions": versions, "transactions": transactions,
             "checkins": checkins, "goals": goals, "settings": settings}
@@ -255,5 +258,5 @@ def import_all(conn: sqlite3.Connection, data: Any) -> dict:
                 [(k, json.dumps(v, ensure_ascii=False)) for k, v in backup["settings"].items()],
             )
     except sqlite3.IntegrityError as error:
-        raise ValueError(f"the backup is inconsistent: {error}") from None
+        raise InputError("backup_inconsistent", value=str(error)) from None
     return {"plans": len(backup["plans"]), "transactions": len(backup["transactions"])}

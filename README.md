@@ -208,8 +208,6 @@ and 3.13). A macOS run (3.13) can be started by hand from the Actions tab.
 
 - Public holidays for the business-day payday rule.
 - A screen for goals (the table and API exist already).
-- Server validation messages translated (today the screens validate first,
-  and the rare server message is in English).
 - CSV import of bank statements.
 - More currencies and number formats in the setup wizard.
 
