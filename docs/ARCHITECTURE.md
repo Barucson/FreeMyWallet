@@ -23,10 +23,21 @@ freemywallet/
                error handlers, static files
   demo.py      fictitious sample plan and transactions
 static/        HTML + CSS + vanilla JS (no build step)
-  js/app.js    hash router; js/views/*.js one module per screen
-               (planform.js: the plan form shared by the wizard and Plan > Edit)
+  index.html   app shell: sidebar (desktop), top bar + bottom tab bar (phone)
+  css/app.css  the design system: tokens for dark and light, components,
+               then one section per screen
+  js/app.js    hash router, toasts (with undo), keyboard shortcuts;
+               js/views/*.js one module per screen
+               (planform.js: the plan form shared by the wizard and Plan > Edit;
+               entries.js: the entry row shared by Home and New entry)
+  js/theme.js  classic script loaded in <head>: applies the saved theme
+               (system / light / dark) before the first paint
+  js/icons.js  icon() helper over icons.svg, entry-type and category icons
+  js/format.js money, dates and the chart series palette
   js/markdown.js  small, escape-first Markdown renderer for the AI's answer
   vendor/      Chart.js 4.6.3 (MIT, chart.umd.min.js), served locally
+  fonts/       Inter (variable) and Instrument Serif, woff2, OFL 1.1
+  icons.svg    sprite of the Lucide icons the app uses (ISC)
 locales/       UI texts (pt-BR.json, en.json)
 tests/         pytest
 data/          user data, created at runtime, git-ignored
@@ -109,6 +120,21 @@ data/          user data, created at runtime, git-ignored
   changing a debt's kind) is refused with a code the UI translates. Renaming
   a category moves its entries in the same database transaction. Reverting
   keeps categories that have entries even if the old version lacked them.
+- **Design system in one stylesheet.** Colors, radii, shadows and motion are
+  CSS variables; `[data-theme="light"]` swaps the color tokens. The accent is
+  mint/teal and doubles as "on track"; amber and red are reserved for status
+  and always come with an icon and a label. Inter is used for the interface
+  and numbers (tabular figures); Instrument Serif only for the debt-free date
+  and the welcome title. Chart series use a fixed order of six hues checked
+  for color-blind separation on both themes (`SERIES` in `format.js`).
+  Motion respects `prefers-reduced-motion`.
+- **Fonts and icons are vendored** like Chart.js: woff2 files in
+  `static/fonts/` with their licenses, and one SVG sprite (`icons.svg`) with
+  only the Lucide symbols in use. To add an icon, copy its `<symbol>` from
+  Lucide into the sprite with the id `i-<name>`.
+- **Undo instead of confirmation.** Saving, deleting and marking a bill as
+  paid act at once and show a toast with Undo; destructive actions on whole
+  plans keep a second click.
 - **Chart.js is vendored** in `static/vendor/` (no CDN at runtime, works
   offline) and loaded only by the timeline screen. SHA-256 of
   `chart.umd.min.js` 4.6.3: `aa7281a46b2bee72d57d87f710ff7d4e085b6c44681b0eb79556dd2513c96ea8`.

@@ -61,6 +61,10 @@ no API key.
 | ![Add an entry: new card purchase warning](docs/screenshots/add-purchase-warning.png) **Add**: a new card purchase shows its effect on the payoff before it is saved. | ![Timeline](docs/screenshots/timeline.png) **Timeline**: baseline vs actual and projected, payments per debt. |
 | ![Plan](docs/screenshots/plan.png) **Plan**: priority, versions (restore), several plans. | ![Settings](docs/screenshots/settings.png) **Settings**: currency, format, status limits, backup. |
 
+In the light theme (Settings > Appearance, or the moon/sun button):
+
+![Dashboard in the light theme](docs/screenshots/dashboard-light.png)
+
 On a phone:
 
 <p>
@@ -172,12 +176,15 @@ freemywallet/
   feedback.py   reads and validates the AI's answer, builds the diff (pure)
 static/         HTML, CSS and vanilla JS modules: no build step, no Node
   vendor/       Chart.js 4.6.3, served locally
+  fonts/        Inter and Instrument Serif (OFL), served locally
+  icons.svg     Lucide icon sprite (ISC)
 locales/        every interface text, en.json and pt-BR.json
 tests/          pytest
 ```
 
 - **Python 3.11+, FastAPI, SQLite** from the standard library (no ORM).
-- **Plain HTML/CSS/JS**, Chart.js vendored, no CDN at runtime: it works offline.
+- **Plain HTML/CSS/JS**, Chart.js, fonts and icons vendored, no CDN at runtime: it works offline.
+- **Dark and light themes** (or follow the system), keyboard shortcuts (`N` new entry, `g` then `d`/`a`/`t`/`r`/`p`/`s` to move between screens) and undo instead of confirmation dialogs.
 - The plan and its baseline are stored as **JSON per version**.
 - Small dependency list: `fastapi`, `uvicorn` (and `pytest`, `httpx` for development).
 
@@ -221,6 +228,9 @@ run can be started by hand from the Actions tab. Security reports:
 ## License
 
 [MIT](LICENSE). This is a personal-finance helper, **not financial advice**.
+
+Bundled third-party assets keep their own licenses: Chart.js (MIT), Inter and
+Instrument Serif (SIL Open Font License 1.1, see `static/fonts/`), Lucide icons (ISC).
 
 ---
 
@@ -303,4 +313,5 @@ Detalhes em [docs/ENGINE.md](docs/ENGINE.md) (em inglês).
 ### Licença
 
 [MIT](LICENSE). É uma ferramenta de organização financeira, **não é
-recomendação de investimento**.
+recomendação de investimento**. Chart.js (MIT), as fontes Inter e Instrument
+Serif (OFL 1.1) e os ícones Lucide (ISC) mantêm as licenças deles.
