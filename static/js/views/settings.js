@@ -3,6 +3,7 @@
 // a plan too, so a fresh install can restore a backup.
 import { api } from "../api.js";
 import { esc, money } from "../format.js";
+import { icon } from "../icons.js";
 
 const CURRENCIES = ["BRL", "USD", "EUR"];
 const LOCALES = [["pt-BR", "1.234,56"], ["en-US", "1,234.56"]];
@@ -15,10 +16,28 @@ function dateTime(iso) {
   return new Intl.DateTimeFormat(I18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
 
+const THEMES = [["system", "monitor"], ["light", "sun"], ["dark", "moon"]];
+
+function appearanceCard() {
+  const choice = Theme.choice();
+  return `
+    <section class="card">
+      <div class="card-head"><h2 class="card-title">${icon("sun")}${I18n.t("settings.appearance")}</h2></div>
+      <div class="theme-options" role="radiogroup" aria-label="${esc(I18n.t("settings.appearance"))}">
+        ${THEMES.map(([value, glyph]) => `
+          <button type="button" role="radio" class="theme-option" aria-checked="${value === choice}" data-theme-choice="${value}">
+            <span class="theme-swatch swatch-${value}" aria-hidden="true"></span>
+            <span>${icon(glyph, { className: "icon-sm" })}${I18n.t(`theme.${value}`)}</span>
+          </button>`).join("")}
+      </div>
+      <p class="hint" style="margin-top:12px">${I18n.t("settings.appearance_hint")}</p>
+    </section>`;
+}
+
 function languageCard() {
   return `
     <section class="card">
-      <h2 class="card-title">${I18n.t("settings.language")}</h2>
+      <div class="card-head"><h2 class="card-title">${icon("languages")}${I18n.t("settings.language")}</h2></div>
       <label class="field"><span class="field-label">${I18n.t("settings.language_label")}</span>
         <select data-setting="language">
           <option value="pt-BR" ${I18n.language === "pt-BR" ? "selected" : ""}>Português (Brasil)</option>
@@ -35,8 +54,10 @@ function planCard(info) {
   const sample = money(123456, p);
   return `
     <section class="card">
-      <h2 class="card-title">${I18n.t("settings.plan_title", { name: p.name })}</h2>
-      <p class="muted small">${I18n.t("settings.plan_hint")}</p>
+      <div class="card-head"><div>
+        <h2 class="card-title">${icon("map")}${I18n.t("settings.plan_title", { name: p.name })}</h2>
+        <p class="card-sub">${I18n.t("settings.plan_hint")}</p>
+      </div></div>
       <form class="settings-form" novalidate>
         <div class="grid-2">
           <label class="field"><span class="field-label">${I18n.t("wizard.currency")}</span>
@@ -46,7 +67,7 @@ function planCard(info) {
             <select name="locale">${LOCALES.map(([value, label]) => `<option value="${value}" ${value === p.locale ? "selected" : ""}>${label}</option>`).join("")}</select>
           </label>
         </div>
-        <p class="hint settings-sample">${I18n.t("settings.sample", { value: esc(sample) })}</p>
+        <p class="hint settings-sample" style="margin:-8px 0 4px">${I18n.t("settings.sample", { value: esc(sample) })}</p>
         <h3 class="sub-title">${I18n.t("settings.thresholds")}</h3>
         <div class="grid-2">
           <label class="field"><span class="field-label">${I18n.t("settings.red_delay")}</span>
@@ -59,7 +80,7 @@ function planCard(info) {
           </label>
         </div>
         <p class="form-error" role="alert"></p>
-        <button type="submit" class="btn btn-primary">${I18n.t("settings.save")}</button>
+        <button type="submit" class="btn btn-primary">${icon("check")}${I18n.t("settings.save")}</button>
       </form>
     </section>`;
 }
@@ -68,24 +89,27 @@ function backupCard() {
   const s = pending?.summary;
   return `
     <section class="card">
-      <h2 class="card-title">${I18n.t("settings.backup")}</h2>
-      <p class="muted small">${I18n.t("settings.backup_hint")}</p>
-      <a class="btn" href="/api/backup" download>${I18n.t("settings.export")}</a>
+      <div class="card-head"><div>
+        <h2 class="card-title">${icon("shield-check")}${I18n.t("settings.backup")}</h2>
+        <p class="card-sub">${I18n.t("settings.backup_hint")}</p>
+      </div></div>
+      <a class="btn" href="/api/backup" download>${icon("download")}${I18n.t("settings.export")}</a>
       <h3 class="sub-title">${I18n.t("settings.import")}</h3>
-      <p class="muted small">${I18n.t("settings.import_hint")}</p>
+      <p class="hint">${I18n.t("settings.import_hint")}</p>
       <label class="file-pick">
-        <span class="btn btn-small">${I18n.t("settings.choose_file")}</span>
+        <span class="btn btn-small">${icon("upload")}${I18n.t("settings.choose_file")}</span>
         <span class="muted small">${esc(pending?.name || I18n.t("settings.no_file"))}</span>
         <input type="file" accept=".json,application/json" data-setting="file" class="sr-only">
       </label>
-      ${pendingError ? `<p class="form-error" role="alert">${esc(pendingError)}</p>` : ""}
+      ${pendingError ? `<p class="form-error" role="alert">${icon("octagon-alert")}<span>${esc(pendingError)}</span></p>` : ""}
       ${s ? `
         <div class="notice notice-warn backup-summary" role="status">
-          <p><strong>${esc(I18n.t("settings.file_summary", { date: s.date, plans: s.plans, transactions: s.transactions }))}</strong></p>
-          <p class="small">${esc(s.names)}</p>
-          <p class="small">${I18n.t("settings.import_warning")}</p>
+          ${icon("triangle-alert")}
+          <span class="notice-body"><strong>${esc(I18n.t("settings.file_summary", { date: s.date, plans: s.plans, transactions: s.transactions }))}</strong>
+          <span class="small">${esc(s.names)}</span>
+          <span class="small muted">${I18n.t("settings.import_warning")}</span></span>
         </div>
-        <div class="row-actions">
+        <div class="settings-actions">
           <button type="button" class="btn ${armed === "import" ? "btn-danger" : "btn-primary"}" data-do="import">
             ${I18n.t(armed === "import" ? "settings.import_confirm" : "settings.import_button")}</button>
           <button type="button" class="btn btn-ghost" data-do="cancel-import">${I18n.t("common.cancel")}</button>
@@ -96,11 +120,11 @@ function backupCard() {
 function demoCard(plans) {
   const demo = plans.filter((p) => p.is_demo);
   return `
-    <section class="card">
-      <h2 class="card-title">${I18n.t("settings.demo")}</h2>
+    <section class="card ${demo.length ? "danger-zone" : ""}">
+      <div class="card-head"><h2 class="card-title">${icon("sparkles")}${I18n.t("settings.demo")}</h2></div>
       ${demo.length ? `
         <p class="muted small">${I18n.t("settings.demo_hint")}</p>
-        <button type="button" class="btn ${armed === "demo" ? "btn-danger" : "btn-ghost danger-text"}" data-do="demo">
+        <button type="button" class="btn ${armed === "demo" ? "btn-danger" : "btn-ghost danger-text"}" data-do="demo" style="margin-top:12px">${icon("trash-2")}
           ${I18n.t(armed === "demo" ? "common.confirm_delete" : "demo.delete")}</button>`
         : `<p class="muted small">${I18n.t("settings.no_demo")}</p>`}
     </section>`;
@@ -119,13 +143,17 @@ function summarize(data) {
 export async function render(root, ctx) {
   const plans = await api.plans();
   root.innerHTML = `
-    <div class="page-head"><h1>${I18n.t("settings.title")}</h1></div>
+    <header class="page-head"><div>
+      <h1 class="page-title">${I18n.t("settings.title")}</h1>
+      <p class="page-lead">${I18n.t("settings.lead")}</p>
+    </div></header>
     <div class="plan-layout settings-layout">
       <div class="plan-side">
         ${ctx.info ? planCard(ctx.info) : ""}
         ${backupCard()}
       </div>
       <div class="plan-side">
+        ${appearanceCard()}
         ${languageCard()}
         ${demoCard(plans)}
       </div>
@@ -187,15 +215,21 @@ export async function render(root, ctx) {
         base_version: ctx.info.version,
       });
       await ctx.refreshPlan();
-      ctx.toast(I18n.t(result.changed ? "settings.saved" : "settings.unchanged", { version: result.version }));
+      ctx.toast(I18n.t(result.changed ? "settings.saved" : "settings.unchanged", { version: result.version }), result.changed ? {} : { tone: "neutral", icon: "info" });
     } catch (error) {
-      errorEl.textContent = error.message;
+      errorEl.innerHTML = `${icon("octagon-alert")}<span>${esc(error.message)}</span>`;
       return;
     }
     rerender();
   });
 
   layout.addEventListener("click", async (event) => {
+    const theme = event.target.closest("[data-theme-choice]");
+    if (theme) {
+      Theme.set(theme.dataset.themeChoice);
+      root.querySelectorAll("[data-theme-choice]").forEach((b) => b.setAttribute("aria-checked", b === theme));
+      return;
+    }
     const button = event.target.closest("[data-do]");
     if (!button) return;
     const action = button.dataset.do;

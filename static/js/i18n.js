@@ -31,6 +31,11 @@ const I18n = (() => {
     root.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
     });
+    // Icon-only controls: the text becomes their accessible name and tooltip.
+    root.querySelectorAll("[data-i18n-label]").forEach((el) => {
+      el.setAttribute("aria-label", t(el.dataset.i18nLabel));
+      el.title = t(el.dataset.i18nLabel);
+    });
   }
 
   return { load, t, apply, detect, get language() { return language; } };

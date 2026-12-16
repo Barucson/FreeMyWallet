@@ -11,16 +11,29 @@
     "edit": "Editar",
     "delete": "Excluir",
     "confirm_delete": "Confirmar exclusão",
-    "save_changes": "Salvar alterações"
+    "save_changes": "Salvar alterações",
+    "optional": "(opcional)",
+    "retry": "Tentar de novo",
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "undo": "Desfazer",
+    "undone": "Desfeito."
   },
   "nav": {
     "skip": "Pular para o conteúdo",
-    "dashboard": "Painel",
-    "add": "Lançar",
-    "timeline": "Linha do tempo",
+    "dashboard": "Início",
+    "add": "Novo lançamento",
+    "timeline": "Evolução",
     "plan": "Plano",
-    "review": "Análise com IA",
-    "settings": "Configurações"
+    "review": "Revisão com IA",
+    "settings": "Configurações",
+    "dashboard_short": "Início",
+    "timeline_short": "Evolução",
+    "review_short": "IA",
+    "new_entry": "Novo lançamento",
+    "setup": "Novo plano",
+    "plan-edit": "Editar plano",
+    "local": "Seus dados ficam só neste computador."
   },
   "demo": {
     "banner": "Você está vendo dados de demonstração, que não são reais.",
@@ -101,12 +114,22 @@
   },
   "welcome": {
     "title": "Saia das dívidas com um plano.",
-    "lead": "Monte seu plano em alguns minutos, registre o que acontece e veja todo dia se você está na risca e quando fica livre.",
-    "create": "Criar meu plano",
-    "demo": "Carregar dados de exemplo",
+    "lead": "Monte seu plano em poucos minutos, anote o que acontece no dia a dia e veja, sem planilha, se você está no caminho e quanto pode gastar hoje.",
+    "create": "Montar meu plano",
+    "demo": "Ver com dados de exemplo",
     "demo_hint": "Os dados de exemplo são fictícios e podem ser apagados com um clique.",
-    "privacy": "Tudo fica no seu computador. Nada é enviado para a internet.",
-    "restore": "Já tem um backup? Restaure em Configurações."
+    "privacy": "Tudo fica no seu computador. Nada vai para a internet.",
+    "restore": "Restaure em Configurações.",
+    "kicker": "Gratuito, local e de código aberto",
+    "title_html": "Descubra o mês em que você fica <em>livre</em> das dívidas.",
+    "point_date": "A data exata da sua quitação, sempre atualizada",
+    "point_daily": "Quanto dá para gastar por dia até o próximo salário",
+    "point_ai": "Revisão do plano com qualquer IA, sem chave de API",
+    "restore_lead": "Já tem um backup?",
+    "sample_debt_1": "Cartão",
+    "sample_debt_2": "Empréstimo",
+    "sample_debt_3": "Loja",
+    "sample_today": "R$ 33 por dia · 23 dias até o salário"
   },
   "wizard": {
     "progress": "Etapas da configuração",
@@ -203,7 +226,24 @@
       "debt_name": "Toda dívida precisa de um nome.",
       "schedule": "Adicione as parcelas de \"{name}\".",
       "generator": "Preencha o número de parcelas (1 a 120), o valor e o mês da primeira."
-    }
+    },
+    "step_of": "Etapa {n} de {total}",
+    "leads": {
+      "basics": "Dê um nome ao plano e escolha como os valores aparecem.",
+      "income": "Quanto entra por mês e quando o salário cai.",
+      "fixed": "Contas que se repetem todo mês: aluguel, luz, internet, celular.",
+      "allowance": "A cota do mês para o dia a dia, dividida em categorias se quiser.",
+      "debts": "O que você deve hoje. Sem julgamento: é daqui que o plano parte.",
+      "review": "Confira o resultado antes de criar o plano."
+    },
+    "debt_n": "Dívida {n}",
+    "debts_empty": "Nenhuma dívida ainda",
+    "debts_empty_hint": "Cartão parcelado, empréstimo, conta atrasada, dinheiro emprestado de alguém…",
+    "live_pending": "preencha os valores",
+    "live_privacy": "Nada disso sai do seu computador.",
+    "r_income": "Renda",
+    "r_fixed": "Contas fixas",
+    "r_allowance": "Cota do mês"
   },
   "status": {
     "green": "No caminho",
@@ -223,12 +263,12 @@
     "never": "Neste ritmo, não quita",
     "behind": "{months} atrás do plano",
     "ahead": "{months} à frente do plano",
-    "on_track": "Na risca",
+    "on_track": "Exatamente no plano",
     "value_ahead": "{value} adiantados",
     "value_behind": "{value} atrasados",
     "all_paid": "Todas as dívidas quitadas!",
     "payoff": "Quitação prevista em {month} (plano: {baseline})",
-    "debt_title": "Dívida restante",
+    "debt_title": "Dívidas",
     "debt_of": "{paid} pagos de {total}",
     "paid_pct": "{pct}% pago",
     "debt_done": "Quitada",
@@ -237,7 +277,7 @@
     "allowance_of": "{spent} gastos de {total}",
     "allowance_chart": "Gastos da cota por categoria",
     "per_day": "Por dia",
-    "days_left": "Dias restantes",
+    "days_left": "Dias até o salário",
     "next_payday": "Próximo salário",
     "over_pace": "Você gastou mais que o ritmo esperado até hoje ({expected}).",
     "category": "Categoria",
@@ -245,15 +285,55 @@
     "limit": "Limite",
     "over_limit": "acima",
     "payday_item": "Salário em {date}",
-    "kind_installment": "parcela",
-    "kind_fixed": "fixo",
+    "kind_installment": "Parcela",
+    "kind_fixed": "Conta fixa",
     "balance_title": "Saldo em conta",
     "balance_hint": "Calculado a partir do que você registrou.",
     "upcoming": "A pagar neste mês",
-    "add": "Lançar"
+    "add": "Lançar",
+    "hello_morning": "Bom dia.",
+    "hello_afternoon": "Boa tarde.",
+    "hello_evening": "Boa noite.",
+    "ask_ai": "Revisar com IA",
+    "free_in": "Livre das dívidas em",
+    "free_overline": "Conquista",
+    "free_title": "Livre.",
+    "free_sub": "Todas as dívidas foram quitadas. O que ia para elas agora é seu.",
+    "never_title": "Sem data de quitação",
+    "never_sub": "Neste ritmo o dinheiro do mês não cobre as parcelas. Reveja o plano ou peça uma análise.",
+    "countdown": "Faltam {months}",
+    "countdown_now": "É neste mês",
+    "baseline_was": "no plano original: {month}",
+    "ring_caption": "da dívida já paga",
+    "paid_label": "{paid} pagos de {total}",
+    "left_label": "faltam {left}",
+    "today_title": "Para gastar por dia",
+    "per_day_caption": "da sua cota, até o salário de {date}",
+    "left_in_cycle": "Restante da cota",
+    "pace_label": "ritmo esperado hoje",
+    "pace_mark": "Ritmo esperado até hoje: {value}",
+    "see_categories": "Ver por categoria",
+    "month_title": "Este mês",
+    "to_pay": "A pagar",
+    "balance_short": "O saldo não cobre o que falta pagar: faltam {value}.",
+    "overdue": "atrasada",
+    "pay": "Pagar",
+    "pay_named": "Marcar {name} como paga",
+    "paid_toast": "{name}: pago.",
+    "all_bills_paid": "Tudo pago neste mês",
+    "all_bills_paid_hint": "Contas fixas e parcelas em dia.",
+    "payday_hint": "Salário previsto no plano",
+    "see_timeline": "Evolução",
+    "focus": "Foco",
+    "debt_done_hint": "Uma a menos.",
+    "no_debts": "Nenhuma dívida no plano.",
+    "recent_title": "Últimos lançamentos",
+    "see_all": "Ver todos",
+    "recent_empty": "Nenhum lançamento ainda",
+    "recent_empty_hint": "Anote gastos, salário e pagamentos para o painel acompanhar o mês com você."
   },
   "add": {
-    "title": "Lançar",
+    "title": "Novo lançamento",
     "edit_title": "Editar lançamento",
     "type": "Tipo de lançamento",
     "types": {
@@ -306,11 +386,16 @@
       "category": "Escolha uma categoria.",
       "count": "O número de parcelas deve ir de 1 a 120."
     },
-    "impact_late": "⚠️ Essa compra empurra sua quitação de {before} para {after} ({debt} em dívida).",
+    "impact_late": "Essa compra empurra sua quitação de {before} para {after} ({debt} em dívida).",
     "impact_same": "Essa compra não muda sua quitação ({after}), mas soma {debt} em dívida.",
-    "impact_never": "⚠️ Com essa compra, as dívidas não quitam neste ritmo ({debt} em dívida).",
+    "impact_never": "Com essa compra, as dívidas não quitam neste ritmo ({debt} em dívida).",
     "impact_hint": "Confirme para salvar, ou altere os valores.",
-    "impact_confirm": "Confirmar compra"
+    "impact_confirm": "Confirmar compra",
+    "left": "restam {value}",
+    "over_by": "{value} acima",
+    "saved_left": "Anotado. Restam {value} em {name} neste ciclo.",
+    "saved_over": "Anotado. {name} passou {value} do limite.",
+    "empty_hint": "O que você lançar aparece aqui, do mais recente para o mais antigo."
   },
   "plan": {
     "edit": "Editar plano",
@@ -373,10 +458,13 @@
     "delete_named": "Excluir o plano {name}",
     "switched": "Agora usando \"{name}\".",
     "deleted": "Plano excluído.",
-    "drag_hint": "Arraste ou use as setas para reordenar."
+    "drag_hint": "Arraste ou use as setas para reordenar.",
+    "flow_title": "O dinheiro do mês",
+    "fixed_n": "Contas fixas ({n})",
+    "sections_nav": "Seções do plano"
   },
   "timeline": {
-    "title": "Linha do tempo",
+    "title": "Evolução",
     "lead": "Sua referência (baseline) comparada com o que aconteceu e com o que está projetado, mês a mês.",
     "projected_payoff": "Quitação prevista",
     "baseline_payoff": "Quitação na referência",
@@ -405,25 +493,31 @@
     "deficit": "déficit",
     "deficit_of": "Faltam {value} para as parcelas deste mês.",
     "truncated": "Mostrando só os primeiros 10 anos.",
-    "chart_error": "Não foi possível carregar os gráficos."
+    "chart_error": "Não foi possível carregar os gráficos.",
+    "remaining_sub": "A linha chega a zero em {month}.",
+    "remaining_aria": "Gráfico da dívida restante por mês; quitação prevista em {month}.",
+    "legend_real": "Realizado",
+    "legend_projected": "Projeção",
+    "free_marker": "Livre!",
+    "empty_hint": "Sem dívidas, não há o que projetar. Se aparecer uma, adicione no plano."
   },
   "report": {
     "instructions": "Você está me ajudando a seguir um plano para sair das dívidas. Abaixo está o relatório do FreeMyWallet, o app que uso para acompanhar esse plano.\n\nPor favor:\n1. Diga, em poucas palavras, como estou em relação ao plano e por quê.\n2. Sugira mudanças concretas no plano, só se valerem a pena. Use apenas os dados do relatório; não invente valores.\n3. Termine a resposta com exatamente um bloco de código no formato abaixo. O app lê só esse bloco; o resto da resposta é para mim.\n\nRegras do bloco:\n- Todo valor em dinheiro é um número inteiro em centavos (R$ 12,34 = 1234).\n- Use os nomes exatos das dívidas, contas fixas e categorias que aparecem no relatório. Nomes desconhecidos são ignorados.\n- Em \"changes\", coloque só o que você sugere mudar e omita o resto. Não dá para criar dívidas ou categorias novas pelo bloco: sugira isso no texto.\n- \"allowance\": a nova cota mensal.\n- \"categories\": o novo limite de uma categoria (null = sem limite).\n- \"fixed_expenses\": \"action\" pode ser \"update\" (novo valor), \"remove\", \"add\" (conta nova, com \"amount\") ou \"keep\".\n- \"debts\": numa dívida parcelada, \"installments\" muda só os meses informados ({\"AAAA-MM\": centavos}; 0 remove o mês). Numa dívida de valor único, \"amount\" é o novo total do plano, não o que falta pagar.\n- \"priority_order\": nomes das dívidas na ordem em que o dinheiro extra deve ir. As parcelas do mês são sempre pagas primeiro.\n- \"reset_baseline\": true só se o plano mudar tanto que a referência antiga deixe de fazer sentido.\n- \"assessment\": \"better\" (melhor que o plano), \"worse\" (pior) ou \"on_track\" (dentro do plano).\n- Escreva \"summary\" e \"recommendations\" em português.",
     "tag_reminder": "Atenção: o bloco precisa começar com {tag} (não só ```json) e ser o único com essa marcação na resposta."
   },
   "review": {
-    "title": "Análise com IA",
+    "title": "Revisão com IA",
     "lead": "Funciona com qualquer IA de chat, sem chave de API: gere o relatório, cole na IA e traga a resposta de volta. Nada muda no plano sem a sua aprovação.",
-    "step_report": "1. Gerar o relatório",
+    "step_report": "Gerar o relatório",
     "step_report_hint": "O relatório resume o plano, o ciclo atual, o planejado × realizado e os lançamentos desde a última análise. Ele é copiado e também salvo na pasta data/reports.",
     "generate": "Gerar relatório para análise",
-    "copied": "Relatório copiado. Salvo como {file}.",
+    "copied": "Cole no ChatGPT, Claude, Gemini ou na IA que preferir. Uma cópia foi salva como {file}.",
     "copy_failed": "Não consegui copiar automaticamente. Selecione o texto abaixo e copie. Salvo como {file}.",
     "copy_again": "Copiar de novo",
     "copy_data": "Copiar só os dados",
     "data_copied": "Dados copiados.",
     "show_report": "Ver o relatório",
-    "step_import": "2. Colar a resposta da IA",
+    "step_import": "Colar a resposta da IA",
     "step_import_hint": "Cole a resposta inteira. O app procura o bloco ```json freemywallet-feedback, mostra o que mudaria e só aplica o que você aprovar.",
     "response_label": "Resposta da IA",
     "response_placeholder": "Cole aqui a resposta da IA…",
@@ -490,7 +584,19 @@
       "unknown_priority_debt": "A prioridade cita \"{name}\", que não existe no plano; o nome foi ignorado.",
       "fixed_exists": "A IA pediu para adicionar \"{name}\", que já existe; tratei como mudança de valor.",
       "debt_kind_mismatch": "A sugestão para \"{name}\" não combina com o tipo da dívida; foi ignorada."
-    }
+    },
+    "steps_label": "Etapas da revisão",
+    "steps": {
+      "generate": "Gerar relatório",
+      "send": "Levar à IA",
+      "paste": "Colar a resposta",
+      "decide": "Aprovar mudanças"
+    },
+    "generate_again": "Gerar de novo",
+    "copied_title": "Relatório copiado",
+    "copy_failed_title": "Não deu para copiar",
+    "privacy": "O relatório leva os valores e nomes do seu plano e as anotações dos lançamentos. Você decide onde colar.",
+    "history_empty_hint": "Gere o primeiro relatório para ter uma segunda opinião sobre o seu plano."
   },
   "settings": {
     "title": "Configurações",
@@ -527,7 +633,10 @@
     "imported": "Backup importado · planos: {plans} · lançamentos: {transactions}",
     "demo": "Dados de exemplo",
     "demo_hint": "Apaga só o plano de demonstração. Seus planos não são afetados.",
-    "no_demo": "Não há dados de exemplo carregados."
+    "no_demo": "Não há dados de exemplo carregados.",
+    "lead": "Preferências deste computador e do plano ativo.",
+    "appearance": "Aparência",
+    "appearance_hint": "\"Sistema\" acompanha o modo claro ou escuro do seu computador."
   },
   "fields": {
     "plan": "Plano",
@@ -591,5 +700,12 @@
     "result": "Resultado",
     "plan_version_id": "Versão do plano",
     "body": "Dados enviados"
+  },
+  "theme": {
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro",
+    "toggle": "Tema: {theme}. Clique para trocar.",
+    "now": "Tema: {theme}"
   }
 }

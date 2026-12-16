@@ -1,7 +1,10 @@
 // "Add" screen: register what happened in a few seconds. Allowance spending is
-// the default; the other transaction types are one click away.
+// the default; the other entry types are one click away. Saving and deleting
+// never ask "are you sure?": both offer undo instead.
 import { api } from "../api.js";
-import { addMonths, dateLabel, esc, money, moneyInput, moneyPlaceholder, monthLabel, parseMoney, todayIso } from "../format.js";
+import { addMonths, esc, money, moneyInput, moneyPlaceholder, monthLabel, parseMoney, todayIso } from "../format.js";
+import { TYPE_ICON, categoryIcon, icon } from "../icons.js";
+import { categoryColor, groupedRows, txRow } from "./entries.js";
 
 const TYPES = [
   "allowance_expense", "income", "fixed_expense_paid", "installment_paid",
@@ -11,7 +14,8 @@ const TYPES = [
 // The form survives re-renders (language switch, after saving).
 let form = null;
 let editingId = null;
-let confirmDelete = null;
+// Values another screen asked to start with (amounts in cents).
+let starting = null;
 // A new card purchase is saved only after its impact on the payoff was shown:
 // { sig, result } for the exact entry the user saw the warning for.
 let impactCheck = null;
@@ -23,6 +27,14 @@ function blankForm(type = "allowance_expense") {
     fixed_expense_id: "", debt_id: "", installment_month: today.slice(0, 7), discount: "",
     installments_count: "", first_month: addMonths(today.slice(0, 7), 1), sign: "+",
   };
+}
+
+// Open the form pre-filled, e.g. from the dashboard's "Pay" on an overdue
+// installment: startEntry({ type: "installment_paid", debt_id, amount }).
+export function startEntry(values) {
+  starting = values;
+  editingId = null;
+  impactCheck = null;
 }
 
 function debtsOf(plan, kind) {
@@ -53,42 +65,63 @@ function applyDefaults(plan, analysis) {
   }
 }
 
+function currencySymbol(plan) {
+  const parts = new Intl.NumberFormat(plan.locale || "pt-BR", { style: "currency", currency: plan.currency || "BRL" }).formatToParts(0);
+  return parts.find((p) => p.type === "currency")?.value || "";
+}
+
 function select(name, options, value, label) {
   return `<label class="field"><span class="field-label">${label}</span>
     <select name="${name}">${options.map((o) => `<option value="${esc(o.value)}" ${o.value === value ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>`;
 }
 
-function typeFields(plan) {
+function categoryChips(plan, analysis) {
+  const spent = Object.fromEntries(analysis.cycle.categories.map((c) => [c.name, c]));
+  return `
+    <div class="chips" role="radiogroup" aria-label="${esc(I18n.t("add.category"))}">
+      ${plan.categories.map((c) => {
+        const on = c.name === form.category;
+        const info = spent[c.name];
+        const left = c.limit !== null && info ? c.limit - info.spent : null;
+        return `
+          <button type="button" role="radio" class="chip" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-category="${esc(c.name)}"
+            style="--c:${categoryColor(plan, c.name)}">
+            <span class="chip-icon">${icon(categoryIcon(c.name))}</span>
+            <span class="chip-text"><span>${esc(c.name)}</span>
+              ${left !== null ? `<span class="chip-left ${left < 0 ? "negative" : ""}">${esc(I18n.t(left < 0 ? "add.over_by" : "add.left", { value: money(Math.abs(left), plan) }))}</span>` : ""}</span>
+            <span class="chip-check">${icon("check")}</span>
+          </button>`;
+      }).join("")}
+    </div>`;
+}
+
+function typeFields(plan, analysis) {
   const t = (key) => I18n.t(`add.${key}`);
   const f = form;
   const debtSelect = (kind) => {
     const options = debtsOf(plan, kind).map((d) => ({ value: d.id, label: d.name }));
-    return options.length ? select("debt_id", options, f.debt_id, t("debt")) : `<p class="notice">${t(`no_${kind}`)}</p>`;
+    return options.length ? select("debt_id", options, f.debt_id, t("debt")) : `<div class="notice">${icon("info")}<span>${t(`no_${kind}`)}</span></div>`;
   };
   switch (f.type) {
     case "allowance_expense":
       return `
-        <div class="chips" role="radiogroup" aria-label="${esc(t("category"))}">
-          ${plan.categories.map((c) => `
-            <button type="button" role="radio" class="chip ${c.name === f.category ? "selected" : ""}" aria-checked="${c.name === f.category}"
-              data-category="${esc(c.name)}">${esc(c.name)}</button>`).join("")}
-        </div>
+        ${categoryChips(plan, analysis)}
         ${select("method", ["pix", "debit", "cash", "card"].map((m) => ({ value: m, label: I18n.t(`add.methods.${m}`) })), f.method, t("method"))}`;
     case "fixed_expense_paid":
       return plan.fixed_expenses.length
         ? select("fixed_expense_id", plan.fixed_expenses.map((x) => ({ value: x.id, label: x.name })), f.fixed_expense_id, t("fixed"))
-        : `<p class="notice">${t("no_fixed")}</p>`;
+        : `<div class="notice">${icon("info")}<span>${t("no_fixed")}</span></div>`;
     case "installment_paid":
-      return `${debtSelect("installments")}
+      return `<div class="grid-2">${debtSelect("installments")}
         <label class="field"><span class="field-label">${t("installment_month")}</span>
-        <input type="month" name="installment_month" value="${esc(f.installment_month)}"></label>`;
+        <input type="month" name="installment_month" value="${esc(f.installment_month)}"></label></div>`;
     case "lump_sum_payment":
       return debtSelect("lump_sum");
     case "prepayment":
-      return `${debtSelect("installments")}
+      return `<div class="grid-2">${debtSelect("installments")}
         <label class="field"><span class="field-label">${t("discount")}</span>
-        <input type="text" inputmode="decimal" name="discount" value="${esc(f.discount)}" placeholder="${moneyPlaceholder(plan)}"></label>
-        <p class="hint">${t("prepayment_hint")}</p>`;
+        <input type="text" inputmode="decimal" name="discount" value="${esc(f.discount)}" placeholder="${moneyPlaceholder(plan)}"></label></div>
+        <p class="hint" style="margin:-8px 0 18px">${t("prepayment_hint")}</p>`;
     case "new_card_purchase":
       return `${debtSelect("installments")}
         <div class="grid-2">
@@ -97,14 +130,17 @@ function typeFields(plan) {
           <label class="field"><span class="field-label">${t("first_month")}</span>
           <input type="month" name="first_month" value="${esc(f.first_month)}"></label>
         </div>
-        <p class="hint">${t("purchase_hint")}</p>`;
+        <p class="hint" style="margin:-8px 0 18px">${t("purchase_hint")}</p>`;
     case "balance_adjustment":
       return `
-        <div class="chips" role="radiogroup" aria-label="${esc(t("direction"))}">
-          <button type="button" role="radio" class="chip ${f.sign === "+" ? "selected" : ""}" aria-checked="${f.sign === "+"}" data-sign="+">${t("add_money")}</button>
-          <button type="button" role="radio" class="chip ${f.sign === "-" ? "selected" : ""}" aria-checked="${f.sign === "-"}" data-sign="-">${t("remove_money")}</button>
-        </div>
-        <p class="hint">${t("adjustment_hint")}</p>`;
+        <div class="field">
+          <span class="field-label">${t("direction")}</span>
+          <div class="segmented" role="radiogroup" aria-label="${esc(t("direction"))}">
+            <button type="button" role="radio" aria-checked="${f.sign === "+"}" data-sign="+">${icon("plus")}${t("add_money")}</button>
+            <button type="button" role="radio" aria-checked="${f.sign === "-"}" data-sign="-">${icon("arrow-down")}${t("remove_money")}</button>
+          </div>
+          <span class="hint">${t("adjustment_hint")}</span>
+        </div>`;
     default:
       return "";
   }
@@ -168,40 +204,27 @@ function impactHtml(result, plan) {
   else if (result.shift_months > 0) key = "add.impact_late";
   const warn = key !== "add.impact_same";
   return `
-    <div class="notice ${warn ? "notice-warn" : ""} purchase-impact" role="alert">
-      <p><strong>${esc(I18n.t(key, {
-        before: monthLabel(result.before_payoff), after: monthLabel(result.after_payoff), debt,
-      }))}</strong></p>
-      <p class="muted small">${esc(I18n.t("add.impact_hint"))}</p>
+    <div class="notice ${warn ? "notice-warn" : "notice-good"}" role="alert">
+      ${icon(warn ? "hourglass" : "circle-check")}
+      <span class="notice-body">
+        <strong>${esc(I18n.t(key, { before: monthLabel(result.before_payoff), after: monthLabel(result.after_payoff), debt }))}</strong>
+        <span class="muted small">${esc(I18n.t("add.impact_hint"))}</span>
+      </span>
     </div>`;
 }
 
-function describe(tx, plan) {
-  if (tx.category) return tx.category;
-  if (tx.debt_id) return plan.debts.find((d) => d.id === tx.debt_id)?.name || tx.debt_id;
-  if (tx.fixed_expense_id) return plan.fixed_expenses.find((x) => x.id === tx.fixed_expense_id)?.name || tx.fixed_expense_id;
-  return "";
-}
-
 function recentList(txs, plan) {
-  if (!txs.length) return `<p class="muted">${I18n.t("add.empty")}</p>`;
-  return `<ul class="tx-list">${txs.map((tx) => {
-    const incoming = tx.type === "income" || (tx.type === "balance_adjustment" && tx.amount > 0);
-    const detail = describe(tx, plan);
-    const confirming = confirmDelete === tx.id;
-    return `
-      <li class="${editingId === tx.id ? "editing" : ""}">
-        <div class="tx-main">
-          <span class="tx-title">${esc(tx.note || detail || I18n.t(`add.types.${tx.type}`))}</span>
-          <span class="muted small">${dateLabel(tx.date)} · ${I18n.t(`add.types.${tx.type}`)}${detail && tx.note ? ` · ${esc(detail)}` : ""}</span>
-        </div>
-        <span class="num ${incoming ? "positive" : ""}">${incoming ? "+" : ""}${money(tx.type === "balance_adjustment" ? tx.amount : (incoming ? tx.amount : -tx.amount), plan)}</span>
-        <div class="tx-actions">
-          <button type="button" class="btn btn-small btn-ghost" data-edit="${tx.id}">${I18n.t("common.edit")}</button>
-          <button type="button" class="btn btn-small ${confirming ? "btn-danger" : "btn-ghost"}" data-delete="${tx.id}">${confirming ? I18n.t("common.confirm_delete") : I18n.t("common.delete")}</button>
-        </div>
-      </li>`;
-  }).join("")}</ul>`;
+  if (!txs.length) {
+    return `<div class="empty"><span class="empty-icon">${icon("list-checks")}</span>
+      <p class="empty-title">${I18n.t("add.empty")}</p><p class="empty-text">${I18n.t("add.empty_hint")}</p></div>`;
+  }
+  return groupedRows(txs, (tx) => txRow(tx, plan, {
+    className: editingId === tx.id ? "editing" : "",
+    actions: `<span class="row-actions">
+      <button type="button" class="icon-btn icon-btn-sm" data-edit="${tx.id}" aria-label="${esc(I18n.t("common.edit"))}" title="${esc(I18n.t("common.edit"))}">${icon("pencil")}</button>
+      <button type="button" class="icon-btn icon-btn-sm" data-delete="${tx.id}" aria-label="${esc(I18n.t("common.delete"))}" title="${esc(I18n.t("common.delete"))}">${icon("trash-2")}</button>
+    </span>`,
+  }));
 }
 
 function submitLabel() {
@@ -209,47 +232,73 @@ function submitLabel() {
   return I18n.t(editingId ? "common.save_changes" : "add.save");
 }
 
+function submitHtml() {
+  return `${icon(impactCheck ? "check" : editingId ? "check" : "plus")}<span>${esc(submitLabel())}</span><kbd>Enter</kbd>`;
+}
+
+// What to keep in an undo: the entry as the server would accept it again.
+function resendable(tx) {
+  const copy = { ...tx };
+  delete copy.id;
+  return copy;
+}
+
 export async function render(root, ctx) {
   const plan = ctx.info.plan;
   const [analysis, txs] = await Promise.all([api.analysis(), api.transactions(20)]);
+  if (starting) {
+    const values = { ...starting };
+    if (typeof values.amount === "number") values.amount = moneyInput(values.amount, plan);
+    form = { ...blankForm(values.type), ...values };
+    starting = null;
+  }
   if (!form) form = blankForm();
   applyDefaults(plan, analysis);
   const cy = analysis.cycle;
+  const cur = currencySymbol(plan);
 
   root.innerHTML = `
+    <header class="page-head">
+      <div>
+        <p class="overline">${esc(plan.name)}</p>
+        <h1 class="page-title">${editingId ? I18n.t("add.edit_title") : I18n.t("add.title")}</h1>
+      </div>
+    </header>
     <div class="add-layout">
-      <section class="card">
-        <h1 class="card-title">${editingId ? I18n.t("add.edit_title") : I18n.t("add.title")}</h1>
-        <div class="type-tabs" role="tablist" aria-label="${esc(I18n.t("add.type"))}">
-          ${TYPES.map((type) => `<button type="button" role="tab" class="tab ${type === form.type ? "selected" : ""}" aria-selected="${type === form.type}" data-type="${type}">${I18n.t(`add.types.${type}`)}</button>`).join("")}
+      <section class="card entry-card" aria-labelledby="entry-legend">
+        <h2 id="entry-legend" class="sr-only">${I18n.t("add.type")}</h2>
+        <div class="type-picker" role="radiogroup" aria-label="${esc(I18n.t("add.type"))}">
+          ${TYPES.map((type) => `<button type="button" role="radio" class="type-option" aria-checked="${type === form.type}" tabindex="${type === form.type ? 0 : -1}" data-type="${type}">${icon(TYPE_ICON[type])}${I18n.t(`add.types.${type}`)}</button>`).join("")}
         </div>
         <form id="tx-form" novalidate>
           <label class="field amount-field"><span class="field-label">${I18n.t(form.type === "new_card_purchase" ? "add.total" : "common.amount")}</span>
-            <input type="text" inputmode="decimal" name="amount" value="${esc(form.amount)}" placeholder="${moneyPlaceholder(plan)}" autocomplete="off" class="amount-input">
+            <span class="amount-wrap">
+              <span class="amount-cur" aria-hidden="true">${esc(cur)}</span>
+              <input type="text" inputmode="decimal" name="amount" value="${esc(form.amount)}" placeholder="${moneyPlaceholder(plan)}" autocomplete="off" class="amount-input">
+            </span>
           </label>
-          ${typeFields(plan)}
+          ${typeFields(plan, analysis)}
           <div class="grid-2">
             <label class="field"><span class="field-label">${I18n.t("add.date")}</span>
               <input type="date" name="date" value="${esc(form.date)}"></label>
-            <label class="field"><span class="field-label">${I18n.t("add.note")}</span>
+            <label class="field"><span class="field-label">${I18n.t("add.note")} <span class="faint">${I18n.t("common.optional")}</span></span>
               <input type="text" name="note" value="${esc(form.note)}" maxlength="200" placeholder="${esc(I18n.t("add.note_placeholder"))}"></label>
           </div>
           <div class="impact-slot">${impactCheck ? impactHtml(impactCheck.result, plan) : ""}</div>
           <p class="form-error" role="alert"></p>
           <div class="form-actions">
             ${editingId ? `<button type="button" class="btn btn-ghost" data-cancel>${I18n.t("common.cancel")}</button>` : ""}
-            <button type="submit" class="btn btn-primary">${submitLabel()} <kbd>Enter</kbd></button>
+            <button type="submit" class="btn btn-primary btn-large">${submitHtml()}</button>
           </div>
         </form>
       </section>
       <aside class="add-side">
-        <section class="card summary-card">
-          <div><span class="stat-label">${I18n.t("add.allowance_left")}</span><strong class="${cy.remaining < 0 ? "negative" : ""}">${money(cy.remaining, plan)}</strong></div>
-          <div><span class="stat-label">${I18n.t("dashboard.per_day")}</span><strong>${money(cy.per_day, plan)}</strong></div>
-          <div><span class="stat-label">${I18n.t("dashboard.balance_title")}</span><strong class="${analysis.balance < 0 ? "negative" : ""}">${money(analysis.balance, plan)}</strong></div>
-        </section>
+        <div class="side-stats">
+          <div class="stat"><span class="stat-label">${I18n.t("add.allowance_left")}</span><span class="stat-value ${cy.remaining < 0 ? "negative" : ""}">${money(cy.remaining, plan)}</span></div>
+          <div class="stat"><span class="stat-label">${I18n.t("dashboard.per_day")}</span><span class="stat-value">${money(cy.per_day, plan)}</span></div>
+        </div>
         <section class="card">
-          <h2 class="card-title">${I18n.t("add.recent")}</h2>
+          <div class="card-head"><h2 class="card-title">${icon("history")}${I18n.t("add.recent")}</h2></div>
           ${recentList(txs, plan)}
         </section>
       </aside>
@@ -258,18 +307,20 @@ export async function render(root, ctx) {
   const formEl = root.querySelector("#tx-form");
   const errorEl = root.querySelector(".form-error");
   const rerender = () => render(root, ctx);
+  const submitEl = formEl.querySelector('[type="submit"]');
 
   // Any change to the entry invalidates the warning the user saw.
   const dropImpact = () => {
     if (!impactCheck) return;
     impactCheck = null;
     root.querySelector(".impact-slot").innerHTML = "";
-    root.querySelector('#tx-form [type="submit"]').innerHTML = `${esc(submitLabel())} <kbd>Enter</kbd>`;
+    submitEl.innerHTML = submitHtml();
   };
 
   formEl.addEventListener("input", (event) => {
     const { name, value } = event.target;
     if (name in form) form[name] = value;
+    errorEl.textContent = "";
     dropImpact();
   });
   formEl.addEventListener("change", (event) => {
@@ -280,6 +331,27 @@ export async function render(root, ctx) {
     }
   });
 
+  // Arrow keys move inside the radio groups (entry type, category).
+  root.querySelectorAll('[role="radiogroup"]').forEach((group) => {
+    group.addEventListener("keydown", (event) => {
+      const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+      if (!keys[event.key]) return;
+      const items = [...group.querySelectorAll('[role="radio"]')];
+      const index = items.indexOf(document.activeElement);
+      if (index < 0) return;
+      event.preventDefault();
+      const next = items[(index + keys[event.key] + items.length) % items.length];
+      next.focus();
+      next.click();
+    });
+  });
+
+  const undoDelete = (tx) => async () => {
+    await api.addTransaction(resendable(tx));
+    ctx.toast(I18n.t("common.undone"), { tone: "neutral", icon: "undo-2" });
+    if (ctx.route === "add") rerender();
+  };
+
   // Listen on the freshly rendered layout, not on root: root outlives renders
   // and would pile up one listener per render.
   root.querySelector(".add-layout").addEventListener("click", async (event) => {
@@ -287,22 +359,26 @@ export async function render(root, ctx) {
     if (!el) return;
     if (el.dataset.type || el.dataset.cancel !== undefined || el.dataset.edit) impactCheck = null;
     if (el.dataset.type) {
+      if (el.dataset.type === form.type) return;
       const keep = { date: form.date, note: form.note };
       form = { ...blankForm(el.dataset.type), ...keep };
-      return rerender();
+      await rerender();
+      return root.querySelector(`[data-type="${el.dataset.type}"]`)?.focus();
     }
     if (el.dataset.category !== undefined) {
       form.category = el.dataset.category;
       root.querySelectorAll("[data-category]").forEach((b) => {
         const on = b === el;
-        b.classList.toggle("selected", on);
         b.setAttribute("aria-checked", on);
+        b.tabIndex = on ? 0 : -1;
       });
-      return root.querySelector(".amount-input").focus();
+      if (event.detail > 0) root.querySelector(".amount-input").focus(); // mouse / touch, not arrow keys
+      return;
     }
     if (el.dataset.sign) {
       form.sign = el.dataset.sign;
-      return rerender();
+      root.querySelectorAll("[data-sign]").forEach((b) => b.setAttribute("aria-checked", b === el));
+      return;
     }
     if (el.dataset.cancel !== undefined) {
       editingId = null;
@@ -312,27 +388,27 @@ export async function render(root, ctx) {
     if (el.dataset.edit) {
       const tx = txs.find((t) => t.id === Number(el.dataset.edit));
       editingId = tx.id;
-      confirmDelete = null;
       form = fromTransaction(tx, plan);
-      return rerender();
+      await rerender();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
     }
     if (el.dataset.delete) {
       const id = Number(el.dataset.delete);
-      if (confirmDelete !== id) {
-        confirmDelete = id; // two clicks to delete; no blocking browser dialog
-        return rerender();
-      }
+      const tx = txs.find((t) => t.id === id);
+      el.disabled = true;
       await api.deleteTransaction(id);
-      confirmDelete = null;
       if (editingId === id) { editingId = null; form = blankForm(); }
-      ctx.toast(I18n.t("add.deleted"));
-      return rerender();
+      await rerender();
+      ctx.toast(I18n.t("add.deleted"), { action: { label: I18n.t("common.undo"), run: undoDelete(tx) } });
     }
   });
 
   formEl.addEventListener("submit", async (event) => {
     event.preventDefault();
     let tx;
+    let saved;
+    const wasEditing = editingId;
     try {
       tx = buildTransaction();
       if (tx.type === "new_card_purchase") {
@@ -342,25 +418,47 @@ export async function render(root, ctx) {
           // second one (same entry) saves it.
           impactCheck = { sig, result: await api.simulateTransaction(tx, editingId) };
           root.querySelector(".impact-slot").innerHTML = impactHtml(impactCheck.result, plan);
-          formEl.querySelector('[type="submit"]').innerHTML = `${esc(submitLabel())} <kbd>Enter</kbd>`;
+          submitEl.innerHTML = submitHtml();
           errorEl.textContent = "";
           return;
         }
       }
-      if (editingId) await api.updateTransaction(editingId, tx);
-      else await api.addTransaction(tx);
+      submitEl.disabled = true;
+      saved = wasEditing ? await api.updateTransaction(wasEditing, tx) : await api.addTransaction(tx);
     } catch (error) {
-      errorEl.textContent = error.message;
+      submitEl.disabled = false;
+      errorEl.innerHTML = `${icon("octagon-alert")}<span></span>`;
+      errorEl.querySelector("span").textContent = error.message;
       return;
     }
-    ctx.toast(I18n.t(editingId ? "add.updated" : "add.saved"));
     // Keep the type, category and date: people often register several in a row.
     const keep = { type: form.type, category: form.category, method: form.method, date: form.date, debt_id: form.debt_id };
     form = { ...blankForm(form.type), ...keep };
     editingId = null;
-    confirmDelete = null;
     impactCheck = null;
-    rerender();
+    await rerender();
+
+    let message = I18n.t(wasEditing ? "add.updated" : "add.saved");
+    if (!wasEditing && tx.type === "allowance_expense") {
+      const limit = plan.categories.find((c) => c.name === tx.category)?.limit;
+      const fresh = await api.analysis().catch(() => null);
+      const info = fresh?.cycle.categories.find((c) => c.name === tx.category);
+      if (limit !== null && limit !== undefined && info) {
+        message = I18n.t(info.spent > limit ? "add.saved_over" : "add.saved_left", {
+          value: money(Math.abs(limit - info.spent), plan), name: tx.category,
+        });
+      }
+    }
+    ctx.toast(message, wasEditing ? {} : {
+      action: {
+        label: I18n.t("common.undo"),
+        run: async () => {
+          await api.deleteTransaction(saved.id);
+          ctx.toast(I18n.t("common.undone"), { tone: "neutral", icon: "undo-2" });
+          if (ctx.route === "add") rerender();
+        },
+      },
+    });
   });
 
   const amount = root.querySelector(".amount-input");

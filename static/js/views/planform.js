@@ -2,6 +2,7 @@
 // Plan > Edit screen (all sections on one page). A "draft" keeps the raw text
 // the user typed in money fields; it is parsed only on validation.
 import { addMonths, esc, moneyInput, moneyPlaceholder, parseMoney, todayIso } from "../format.js";
+import { categoryIcon, icon } from "../icons.js";
 
 let nextKey = 0;
 const newKey = () => `new-${++nextKey}`;
@@ -88,7 +89,7 @@ function moneyField(bind, value, attrs = "") {
 }
 
 const removeButton = (action, i, extra = "") =>
-  `<button type="button" class="icon-btn" data-action="${action}" data-index="${i}" ${extra} aria-label="${esc(I18n.t("common.remove"))}">×</button>`;
+  `<button type="button" class="icon-btn" data-action="${action}" data-index="${i}" ${extra} aria-label="${esc(I18n.t("common.remove"))}" title="${esc(I18n.t("common.remove"))}">${icon("x")}</button>`;
 
 export const sections = {
   basics(draft) {
@@ -125,29 +126,31 @@ export const sections = {
   fixed(draft) {
     const rows = draft.fixed.map((f, i) => `
       <div class="row-edit">
+        <span class="row-lead" aria-hidden="true">${icon("receipt-text")}</span>
         ${textInput(`fixed.${i}.name`, f.name, `placeholder="${esc(I18n.t("wizard.fixed_name"))}" aria-label="${esc(I18n.t("wizard.fixed_name"))}"`)}
         ${moneyField(`fixed.${i}.amount`, f.amount, `aria-label="${esc(I18n.t("common.amount"))}"`)}
         ${removeButton("remove-fixed", i)}
       </div>`).join("");
     return `
-      <p class="muted">${I18n.t("wizard.fixed_hint")}</p>
-      <div class="rows">${rows}</div>
-      <button type="button" class="btn btn-small" data-action="add-fixed">+ ${I18n.t("wizard.fixed_add")}</button>`;
+      <p class="muted" style="margin-bottom:14px">${I18n.t("wizard.fixed_hint")}</p>
+      <div class="edit-rows">${rows}</div>
+      <button type="button" class="btn btn-small add-row" data-action="add-fixed">${icon("plus")}${I18n.t("wizard.fixed_add")}</button>`;
   },
 
   allowance(draft, { edit = false } = {}) {
     const rows = draft.categories.map((c, i) => `
       <div class="row-edit">
+        <span class="row-lead" aria-hidden="true">${icon(categoryIcon(c.name))}</span>
         ${textInput(`categories.${i}.name`, c.name, `aria-label="${esc(I18n.t("wizard.category_name"))}"`)}
         ${moneyField(`categories.${i}.limit`, c.limit, `placeholder="${esc(I18n.t("wizard.no_limit"))}" aria-label="${esc(I18n.t("wizard.category_limit"))}"`)}
         ${removeButton("remove-category", i)}
       </div>`).join("");
     return `
       ${field(I18n.t("wizard.allowance"), moneyField("allowance", draft.allowance), I18n.t("wizard.allowance_hint"))}
-      <h3 class="subhead">${I18n.t("wizard.categories")}</h3>
-      <p class="muted small">${I18n.t("wizard.categories_hint")}${edit ? ` ${I18n.t("plan.rename_hint")}` : ""}</p>
-      <div class="rows">${rows}</div>
-      <button type="button" class="btn btn-small" data-action="add-category">+ ${I18n.t("wizard.category_add")}</button>`;
+      <h3 class="section-title">${I18n.t("wizard.categories")}</h3>
+      <p class="hint" style="margin:-4px 0 12px">${I18n.t("wizard.categories_hint")}${edit ? ` ${I18n.t("plan.rename_hint")}` : ""}</p>
+      <div class="edit-rows">${rows}</div>
+      <button type="button" class="btn btn-small add-row" data-action="add-category">${icon("plus")}${I18n.t("wizard.category_add")}</button>`;
   },
 
   debts(draft) {
@@ -156,15 +159,15 @@ export const sections = {
         ? field(I18n.t("wizard.debt_amount"), moneyField(`debts.${i}.amount`, d.amount))
         : `
           <div class="generator">
-            <span class="muted small">${I18n.t("wizard.generator")}</span>
+            <p class="generator-title">${icon("calendar")}${I18n.t("wizard.generator")}</p>
             <div class="grid-3">
               ${field(I18n.t("wizard.gen_count"), `<input type="number" min="1" max="120" data-bind="debts.${i}.gen_count" value="${esc(d.gen_count)}">`)}
               ${field(I18n.t("wizard.gen_amount"), moneyField(`debts.${i}.gen_amount`, d.gen_amount))}
               ${field(I18n.t("wizard.gen_first"), `<input type="month" data-bind="debts.${i}.gen_first" value="${esc(d.gen_first)}">`)}
             </div>
-            <button type="button" class="btn btn-small" data-action="generate" data-index="${i}">${I18n.t("wizard.gen_fill")}</button>
+            <button type="button" class="btn btn-small" data-action="generate" data-index="${i}">${icon("list-checks")}${I18n.t("wizard.gen_fill")}</button>
           </div>
-          <div class="rows">
+          <div class="edit-rows">
             ${d.schedule.map((r, j) => `
               <div class="row-edit">
                 <input type="month" data-bind="debts.${i}.schedule.${j}.month" value="${esc(r.month)}" aria-label="${esc(I18n.t("common.month"))}">
@@ -172,9 +175,13 @@ export const sections = {
                 ${removeButton("remove-row", i, `data-row="${j}"`)}
               </div>`).join("")}
           </div>
-          <button type="button" class="btn btn-small btn-ghost" data-action="add-row" data-index="${i}">+ ${I18n.t("wizard.add_month")}</button>`;
+          <button type="button" class="btn btn-small btn-ghost add-row" data-action="add-row" data-index="${i}">${icon("plus")}${I18n.t("wizard.add_month")}</button>`;
       return `
         <div class="debt-card">
+          <div class="debt-card-head">
+            <span class="card-title"><span class="row-icon">${icon(d.kind === "lump_sum" ? "hand-coins" : "credit-card")}</span>${I18n.t("wizard.debt_n", { n: i + 1 })}</span>
+            <button type="button" class="btn btn-small btn-ghost danger-text" data-action="remove-debt" data-index="${i}">${icon("trash-2")}${I18n.t("wizard.debt_remove")}</button>
+          </div>
           <div class="grid-2">
             ${field(I18n.t("wizard.debt_name"), textInput(`debts.${i}.name`, d.name, `placeholder="${esc(I18n.t("wizard.debt_name_placeholder"))}" maxlength="80"`))}
             ${field(I18n.t("wizard.debt_kind"), `<select data-bind="debts.${i}.kind" data-rerender>
@@ -183,13 +190,15 @@ export const sections = {
             </select>`, I18n.t(d.kind === "installments" ? "wizard.kind_installments_hint" : "wizard.kind_lump_sum_hint"))}
           </div>
           ${body}
-          <button type="button" class="btn btn-small btn-ghost danger-text" data-action="remove-debt" data-index="${i}">${I18n.t("wizard.debt_remove")}</button>
         </div>`;
     }).join("");
     return `
-      <p class="muted">${I18n.t("wizard.debts_hint")}</p>
+      <p class="muted" style="margin-bottom:16px">${I18n.t("wizard.debts_hint")}</p>
       ${cards}
-      <button type="button" class="btn" data-action="add-debt">+ ${I18n.t("wizard.debt_add")}</button>`;
+      ${draft.debts.length ? "" : `<div class="empty" style="border:1px dashed var(--border-strong);border-radius:var(--r);margin-bottom:14px">
+        <span class="empty-icon">${icon("credit-card")}</span><p class="empty-title">${I18n.t("wizard.debts_empty")}</p>
+        <p class="empty-text">${I18n.t("wizard.debts_empty_hint")}</p></div>`}
+      <button type="button" class="btn ${draft.debts.length ? "" : "btn-primary"}" data-action="add-debt">${icon("plus")}${I18n.t("wizard.debt_add")}</button>`;
   },
 
   // Drag to reorder, with up / down buttons for keyboard users.
@@ -199,21 +208,21 @@ export const sections = {
     if (!draft.priority.length) return `<p class="muted">${I18n.t("wizard.r_no_debts")}</p>`;
     const last = draft.priority.length - 1;
     return `
-      <p class="muted">${I18n.t("plan.priority_hint")} ${I18n.t("plan.drag_hint")}</p>
+      <p class="muted small">${I18n.t("plan.priority_hint")} ${I18n.t("plan.drag_hint")}</p>
       <ol class="priority-list" data-priority>
         ${draft.priority.map((key, i) => {
           const d = byKey[key];
           return `
             <li draggable="true" data-key="${esc(key)}">
-              <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+              <span class="drag-handle" aria-hidden="true">${icon("grip-vertical")}</span>
               <span class="priority-pos">${i + 1}</span>
               <span class="priority-name">${esc(d.name.trim() || I18n.t("plan.unnamed_debt"))}
                 <span class="tag">${I18n.t(d.kind === "lump_sum" ? "wizard.kind_lump_sum" : "wizard.kind_installments")}</span></span>
               <span class="priority-move">
-                <button type="button" class="icon-btn" data-action="prio-up" data-index="${i}" ${i === 0 ? "disabled" : ""}
-                  aria-label="${esc(I18n.t("plan.move_up", { name: d.name }))}">↑</button>
-                <button type="button" class="icon-btn" data-action="prio-down" data-index="${i}" ${i === last ? "disabled" : ""}
-                  aria-label="${esc(I18n.t("plan.move_down", { name: d.name }))}">↓</button>
+                <button type="button" class="icon-btn icon-btn-sm" data-action="prio-up" data-index="${i}" ${i === 0 ? "disabled" : ""}
+                  aria-label="${esc(I18n.t("plan.move_up", { name: d.name }))}">${icon("arrow-up")}</button>
+                <button type="button" class="icon-btn icon-btn-sm" data-action="prio-down" data-index="${i}" ${i === last ? "disabled" : ""}
+                  aria-label="${esc(I18n.t("plan.move_down", { name: d.name }))}">${icon("arrow-down")}</button>
               </span>
             </li>`;
         }).join("")}

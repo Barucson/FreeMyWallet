@@ -11,16 +11,29 @@
     "edit": "Edit",
     "delete": "Delete",
     "confirm_delete": "Confirm delete",
-    "save_changes": "Save changes"
+    "save_changes": "Save changes",
+    "optional": "(optional)",
+    "retry": "Try again",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "undo": "Undo",
+    "undone": "Undone."
   },
   "nav": {
     "skip": "Skip to content",
-    "dashboard": "Dashboard",
-    "add": "Add",
+    "dashboard": "Home",
+    "add": "New entry",
     "timeline": "Timeline",
     "plan": "Plan",
     "review": "AI review",
-    "settings": "Settings"
+    "settings": "Settings",
+    "dashboard_short": "Home",
+    "timeline_short": "Timeline",
+    "review_short": "AI",
+    "new_entry": "New entry",
+    "setup": "New plan",
+    "plan-edit": "Edit plan",
+    "local": "Your data stays on this computer."
   },
   "demo": {
     "banner": "You are looking at demo data. It is not real.",
@@ -101,12 +114,22 @@
   },
   "welcome": {
     "title": "Get out of debt with a plan.",
-    "lead": "Set up your plan in a few minutes, record what happens and see every day whether you are on track and when you will be free.",
-    "create": "Create my plan",
-    "demo": "Load sample data",
+    "lead": "Set up your plan in a few minutes, log what happens day to day and see, without a spreadsheet, whether you're on track and how much you can spend today.",
+    "create": "Build my plan",
+    "demo": "Explore with sample data",
     "demo_hint": "The sample data is fictitious and can be deleted with one click.",
-    "privacy": "Everything stays on your computer. Nothing is sent to the internet.",
-    "restore": "Have a backup? Restore it in Settings."
+    "privacy": "Everything stays on your computer. Nothing goes online.",
+    "restore": "Restore it in Settings.",
+    "kicker": "Free, local and open source",
+    "title_html": "Find out the month you'll be <em>free</em> of debt.",
+    "point_date": "Your exact debt-free date, always up to date",
+    "point_daily": "How much you can spend per day until payday",
+    "point_ai": "Plan reviews with any AI, no API key",
+    "restore_lead": "Have a backup?",
+    "sample_debt_1": "Credit card",
+    "sample_debt_2": "Loan",
+    "sample_debt_3": "Store card",
+    "sample_today": "$33 a day · 23 days to payday"
   },
   "wizard": {
     "progress": "Setup steps",
@@ -203,7 +226,24 @@
       "debt_name": "Every debt needs a name.",
       "schedule": "Add the installments of \"{name}\".",
       "generator": "Fill in the number of installments (1 to 120), the amount and the first month."
-    }
+    },
+    "step_of": "Step {n} of {total}",
+    "leads": {
+      "basics": "Name your plan and choose how amounts are shown.",
+      "income": "How much comes in each month and when you get paid.",
+      "fixed": "Bills that repeat every month: rent, power, internet, phone.",
+      "allowance": "The month's day-to-day allowance, split into categories if you like.",
+      "debts": "What you owe today. No judgment: this is where the plan starts.",
+      "review": "Check the result before creating the plan."
+    },
+    "debt_n": "Debt {n}",
+    "debts_empty": "No debts yet",
+    "debts_empty_hint": "Credit card installments, a loan, an overdue bill, money borrowed from someone…",
+    "live_pending": "fill in the amounts",
+    "live_privacy": "None of this leaves your computer.",
+    "r_income": "Income",
+    "r_fixed": "Bills",
+    "r_allowance": "Allowance"
   },
   "status": {
     "green": "On track",
@@ -228,7 +268,7 @@
     "value_behind": "{value} behind",
     "all_paid": "All debts paid off!",
     "payoff": "Expected payoff in {month} (plan: {baseline})",
-    "debt_title": "Debt left",
+    "debt_title": "Debts",
     "debt_of": "{paid} paid of {total}",
     "paid_pct": "{pct}% paid",
     "debt_done": "Paid off",
@@ -237,7 +277,7 @@
     "allowance_of": "{spent} spent of {total}",
     "allowance_chart": "Allowance spending by category",
     "per_day": "Per day",
-    "days_left": "Days left",
+    "days_left": "Days to payday",
     "next_payday": "Next payday",
     "over_pace": "You have spent more than the expected pace so far ({expected}).",
     "category": "Category",
@@ -245,15 +285,55 @@
     "limit": "Limit",
     "over_limit": "over",
     "payday_item": "Payday on {date}",
-    "kind_installment": "installment",
-    "kind_fixed": "bill",
+    "kind_installment": "Installment",
+    "kind_fixed": "Bill",
     "balance_title": "Account balance",
     "balance_hint": "Calculated from what you recorded.",
     "upcoming": "Due this month",
-    "add": "Add entry"
+    "add": "Add entry",
+    "hello_morning": "Good morning.",
+    "hello_afternoon": "Good afternoon.",
+    "hello_evening": "Good evening.",
+    "ask_ai": "Review with AI",
+    "free_in": "Debt-free in",
+    "free_overline": "Milestone",
+    "free_title": "Free.",
+    "free_sub": "Every debt is paid off. What went to them is now yours.",
+    "never_title": "No payoff date",
+    "never_sub": "At this pace the month's money does not cover the payments. Review the plan or ask for an AI review.",
+    "countdown": "{months} to go",
+    "countdown_now": "It's this month",
+    "baseline_was": "original plan: {month}",
+    "ring_caption": "of the debt paid",
+    "paid_label": "{paid} paid of {total}",
+    "left_label": "{left} left",
+    "today_title": "To spend per day",
+    "per_day_caption": "from your allowance, until payday on {date}",
+    "left_in_cycle": "Allowance left",
+    "pace_label": "expected pace today",
+    "pace_mark": "Expected pace so far: {value}",
+    "see_categories": "See by category",
+    "month_title": "This month",
+    "to_pay": "To pay",
+    "balance_short": "Your balance doesn't cover what's due: {value} short.",
+    "overdue": "overdue",
+    "pay": "Pay",
+    "pay_named": "Mark {name} as paid",
+    "paid_toast": "{name}: paid.",
+    "all_bills_paid": "Everything paid this month",
+    "all_bills_paid_hint": "Bills and installments are up to date.",
+    "payday_hint": "Income in your plan",
+    "see_timeline": "Timeline",
+    "focus": "Focus",
+    "debt_done_hint": "One down.",
+    "no_debts": "No debts in the plan.",
+    "recent_title": "Latest entries",
+    "see_all": "See all",
+    "recent_empty": "No entries yet",
+    "recent_empty_hint": "Log spending, income and payments so the dashboard can follow your month."
   },
   "add": {
-    "title": "Add",
+    "title": "New entry",
     "edit_title": "Edit entry",
     "type": "Entry type",
     "types": {
@@ -306,11 +386,16 @@
       "category": "Choose a category.",
       "count": "The number of installments must be 1 to 120."
     },
-    "impact_late": "⚠️ This purchase pushes your payoff from {before} to {after} ({debt} in debt).",
+    "impact_late": "This purchase pushes your payoff from {before} to {after} ({debt} in debt).",
     "impact_same": "This purchase does not move your payoff ({after}), but adds {debt} in debt.",
-    "impact_never": "⚠️ With this purchase the debts are never paid off at this pace ({debt} in debt).",
+    "impact_never": "With this purchase the debts are never paid off at this pace ({debt} in debt).",
     "impact_hint": "Confirm to save, or change the values.",
-    "impact_confirm": "Confirm purchase"
+    "impact_confirm": "Confirm purchase",
+    "left": "{value} left",
+    "over_by": "{value} over",
+    "saved_left": "Logged. {value} left for {name} this cycle.",
+    "saved_over": "Logged. {name} is {value} over its limit.",
+    "empty_hint": "What you log shows up here, newest first."
   },
   "plan": {
     "edit": "Edit plan",
@@ -373,7 +458,10 @@
     "delete_named": "Delete the plan {name}",
     "switched": "Now using \"{name}\".",
     "deleted": "Plan deleted.",
-    "drag_hint": "Drag or use the arrows to reorder."
+    "drag_hint": "Drag or use the arrows to reorder.",
+    "flow_title": "The month's money",
+    "fixed_n": "Bills ({n})",
+    "sections_nav": "Plan sections"
   },
   "timeline": {
     "title": "Timeline",
@@ -405,7 +493,13 @@
     "deficit": "deficit",
     "deficit_of": "{value} short for this month's installments.",
     "truncated": "Showing only the first 10 years.",
-    "chart_error": "Could not load the charts."
+    "chart_error": "Could not load the charts.",
+    "remaining_sub": "The line reaches zero in {month}.",
+    "remaining_aria": "Chart of the remaining debt by month; payoff expected in {month}.",
+    "legend_real": "Actual",
+    "legend_projected": "Projection",
+    "free_marker": "Free!",
+    "empty_hint": "Without debts there is nothing to project. If one shows up, add it to the plan."
   },
   "report": {
     "instructions": "You are helping me follow a plan to get out of debt. Below is a report from FreeMyWallet, the app I use to track that plan.\n\nPlease:\n1. Tell me, in a few words, how I am doing compared with the plan, and why.\n2. Suggest concrete changes to the plan, only if they are worth it. Use only the data in the report; do not make up numbers.\n3. End your answer with exactly one code block in the format below. The app reads only that block; the rest of the answer is for me.\n\nRules for the block:\n- Every money value is a whole number in cents (12.34 = 1234).\n- Use the exact names of the debts, fixed bills and categories shown in the report. Unknown names are ignored.\n- In \"changes\", include only what you suggest changing and leave the rest out. New debts or categories cannot be created through the block: suggest them in the text.\n- \"allowance\": the new monthly allowance.\n- \"categories\": the new limit of a category (null = no limit).\n- \"fixed_expenses\": \"action\" is \"update\" (new amount), \"remove\", \"add\" (a new bill, with \"amount\") or \"keep\".\n- \"debts\": for an installment debt, \"installments\" changes only the months given ({\"YYYY-MM\": cents}; 0 removes the month). For a single-amount debt, \"amount\" is the new plan total, not what is left to pay.\n- \"priority_order\": debt names in the order extra money should go. The month's installments are always paid first.\n- \"reset_baseline\": true only if the plan changes so much that the old yardstick no longer makes sense.\n- \"assessment\": \"better\" (better than the plan), \"worse\" or \"on_track\".\n- Write \"summary\" and \"recommendations\" in English.",
@@ -414,16 +508,16 @@
   "review": {
     "title": "AI review",
     "lead": "Works with any chat AI, no API key: generate the report, paste it into the AI and bring the answer back. Nothing in the plan changes without your approval.",
-    "step_report": "1. Generate the report",
+    "step_report": "Generate the report",
     "step_report_hint": "The report sums up the plan, the current cycle, planned vs actual and the entries since the last review. It is copied and also saved in the data/reports folder.",
     "generate": "Generate report for review",
-    "copied": "Report copied. Saved as {file}.",
+    "copied": "Paste it into ChatGPT, Claude, Gemini or any AI you like. A copy was saved as {file}.",
     "copy_failed": "Could not copy automatically. Select the text below and copy it. Saved as {file}.",
     "copy_again": "Copy again",
     "copy_data": "Copy only the data",
     "data_copied": "Data copied.",
     "show_report": "Show the report",
-    "step_import": "2. Paste the AI's answer",
+    "step_import": "Paste the AI's answer",
     "step_import_hint": "Paste the whole answer. The app looks for the ```json freemywallet-feedback block, shows what would change and applies only what you approve.",
     "response_label": "AI answer",
     "response_placeholder": "Paste the AI's answer here…",
@@ -490,7 +584,19 @@
       "unknown_priority_debt": "The priority mentions \"{name}\", which is not in the plan; the name was ignored.",
       "fixed_exists": "The AI asked to add \"{name}\", which already exists; it was treated as a new amount.",
       "debt_kind_mismatch": "The suggestion for \"{name}\" does not fit the debt's type; it was ignored."
-    }
+    },
+    "steps_label": "Review steps",
+    "steps": {
+      "generate": "Generate report",
+      "send": "Take it to the AI",
+      "paste": "Paste the answer",
+      "decide": "Approve changes"
+    },
+    "generate_again": "Generate again",
+    "copied_title": "Report copied",
+    "copy_failed_title": "Could not copy",
+    "privacy": "The report holds your plan's amounts and names and your entries' notes. You choose where to paste it.",
+    "history_empty_hint": "Generate your first report to get a second opinion on your plan."
   },
   "settings": {
     "title": "Settings",
@@ -527,7 +633,10 @@
     "imported": "Backup imported · plans: {plans} · entries: {transactions}",
     "demo": "Sample data",
     "demo_hint": "Deletes only the sample plan. Your own plans are not touched.",
-    "no_demo": "No sample data loaded."
+    "no_demo": "No sample data loaded.",
+    "lead": "Preferences for this computer and the active plan.",
+    "appearance": "Appearance",
+    "appearance_hint": "\"System\" follows your computer's light or dark mode."
   },
   "fields": {
     "plan": "Plan",
@@ -591,5 +700,12 @@
     "result": "Result",
     "plan_version_id": "Plan version",
     "body": "Sent data"
+  },
+  "theme": {
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "toggle": "Theme: {theme}. Click to switch.",
+    "now": "Theme: {theme}"
   }
 }
