@@ -79,6 +79,19 @@ def test_upcoming_lists_unpaid_bills_and_next_payday(plan):
     assert upcoming[-1].kind == "payday" and upcoming[-1].due == "2030-02-07"
 
 
+def test_upcoming_installment_flags_months_left_unpaid(plan):
+    card = next(u for u in current_situation(plan, [], TODAY).upcoming if u.ref == CARD)
+    assert not card.overdue
+    # A month later, January's installment was never paid: it is still due.
+    later = next(u for u in current_situation(plan, [], date(2030, 2, 10)).upcoming if u.ref == CARD)
+    assert later.overdue
+    assert later.amount == card.amount + plan.debts[0].installments["2030-02"]
+    # Paying January clears the flag.
+    paid = make_tx(type="installment_paid", debt_id=CARD, amount=card.amount, installment_month="2030-01")
+    after = next(u for u in current_situation(plan, [paid], date(2030, 2, 10)).upcoming if u.ref == CARD)
+    assert not after.overdue
+
+
 def test_situation_debt_remaining(plan):
     txs = [make_tx(type="lump_sum_payment", debt_id=RESERVE, amount=60_000)]
     situation = current_situation(plan, txs, TODAY)

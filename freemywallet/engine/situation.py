@@ -59,6 +59,8 @@ class Upcoming:
     name: str
     amount: int
     due: str  # YYYY-MM for bills, ISO date for payday
+    # Installments only: part of the amount is from months before this one.
+    overdue: bool = False
 
 
 @dataclass
@@ -137,9 +139,11 @@ def current_situation(plan: Plan, transactions: list[Transaction], today: date) 
     for debt in plan.debts:
         if debt.kind != INSTALLMENTS:
             continue
-        due = sum(v for m, v in state.schedules.get(debt.id, {}).items() if m <= month)
+        schedule = state.schedules.get(debt.id, {})
+        due = sum(v for m, v in schedule.items() if m <= month)
         if due > 0:
-            upcoming.append(Upcoming("installment", debt.id, debt.name, due, month))
+            overdue = any(v > 0 for m, v in schedule.items() if m < month)
+            upcoming.append(Upcoming("installment", debt.id, debt.name, due, month, overdue))
     for fixed in plan.fixed_expenses:
         paid = sum(
             t.amount
