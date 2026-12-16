@@ -26,7 +26,7 @@ class DebtState:
     # lump-sum debt id -> amount still owed
     lump: dict[str, int]
 
-    def copy(self) -> "DebtState":
+    def copy(self) -> DebtState:
         return copy.deepcopy(self)
 
     def remaining(self, debt_id: str) -> int:

@@ -41,18 +41,20 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # CSP; it shows the API's shape and never holds data.
 _DOCS_PATHS = ("/api/docs", "/openapi.json")
 
-CONTENT_SECURITY_POLICY = "; ".join([
-    "default-src 'self'",
-    "script-src 'self'",
-    # Bars and colors are set with style attributes in the rendered HTML.
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    "connect-src 'self'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-])
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        # Bars and colors are set with style attributes in the rendered HTML.
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
 
 _COMMON_HEADERS = [
     (b"x-content-type-options", b"nosniff"),
@@ -67,7 +69,7 @@ def hostname(host: str) -> str:
     """``"127.0.0.1:8000"`` -> ``"127.0.0.1"``; ``"[::1]:8000"`` -> ``"::1"``."""
     host = host.strip().lower()
     if host.startswith("["):
-        return host[1:host.find("]")] if "]" in host else host
+        return host[1 : host.find("]")] if "]" in host else host
     return host.rsplit(":", 1)[0] if ":" in host else host
 
 
@@ -135,9 +137,7 @@ class LocalOnlyMiddleware:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 present = {k.lower() for k, _ in message.get("headers", [])}
-                message["headers"] = list(message.get("headers", [])) + [
-                    (k, v) for k, v in extra if k not in present
-                ]
+                message["headers"] = list(message.get("headers", [])) + [(k, v) for k, v in extra if k not in present]
             await send(message)
 
         return send_with_headers
@@ -146,10 +146,15 @@ class LocalOnlyMiddleware:
 async def _refuse(send: Send, status: int, code: str) -> None:
     # Same shape as the API's other errors ({"detail": {"code": ...}}).
     body = json.dumps({"detail": {"code": code, "message": code.replace("_", " ")}}).encode()
-    await send({
-        "type": "http.response.start",
-        "status": status,
-        "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
-                    *_COMMON_HEADERS],
-    })
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+                *_COMMON_HEADERS,
+            ],
+        }
+    )
     await send({"type": "http.response.body", "body": body})

@@ -129,8 +129,11 @@ def _check_base_version(current: service.ActivePlan, base_version: int | None) -
     if base_version is not None and base_version != current.version["version"]:
         raise HTTPException(
             status_code=409,
-            detail={"code": "plan_changed", "version": current.version["version"],
-                    "message": "the plan changed since this edit started"},
+            detail={
+                "code": "plan_changed",
+                "version": current.version["version"],
+                "message": "the plan changed since this edit started",
+            },
         )
 
 
@@ -163,8 +166,13 @@ def update_plan(
     _check_base_version(current, body.base_version)
     try:
         service.update_plan(
-            conn, current, body.plan, today,
-            reset_baseline=body.reset_baseline, category_renames=body.category_renames, note=body.note,
+            conn,
+            current,
+            body.plan,
+            today,
+            reset_baseline=body.reset_baseline,
+            category_renames=body.category_renames,
+            note=body.note,
         )
     except ValueError as error:
         raise _edit_error(error) from None
@@ -177,9 +185,7 @@ def list_versions(conn=Depends(get_conn), current: service.ActivePlan = Depends(
 
 
 @router.post("/plan/versions/{version_id}/revert")
-def revert_version(
-    version_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
-) -> dict:
+def revert_version(version_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)) -> dict:
     try:
         service.revert(conn, current, version_id)
     except ValueError as error:
@@ -275,9 +281,7 @@ def import_response(
 
 
 @router.get("/checkins/{checkin_id}")
-def checkin_detail(
-    checkin_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
-) -> dict:
+def checkin_detail(checkin_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)) -> dict:
     try:
         return service.checkin_detail(conn, current, checkin_id)
     except LookupError:
@@ -318,9 +322,7 @@ def apply_checkin(
 
 
 @router.post("/checkins/{checkin_id}/reject")
-def reject_checkin(
-    checkin_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
-) -> dict:
+def reject_checkin(checkin_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)) -> dict:
     try:
         service.reject_checkin(conn, current, checkin_id)
     except LookupError:
@@ -379,9 +381,7 @@ def update_transaction(
 
 
 @router.delete("/transactions/{tx_id}", status_code=204)
-def delete_transaction(
-    tx_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)
-) -> None:
+def delete_transaction(tx_id: int, conn=Depends(get_conn), current: service.ActivePlan = Depends(get_active)) -> None:
     try:
         service.delete_transaction(conn, current, tx_id)
     except LookupError:
@@ -409,7 +409,11 @@ def update_settings(
     _check_base_version(current, body.base_version)
     try:
         changed = service.update_settings(
-            conn, current, today, currency=body.currency, locale=body.locale,
+            conn,
+            current,
+            today,
+            currency=body.currency,
+            locale=body.locale,
             thresholds={"red_delay_months": body.red_delay_months, "pace_tolerance_pct": body.pace_tolerance_pct},
         )
     except ValueError as error:
@@ -440,8 +444,10 @@ def import_backup(request: Request, data: Any = Body(...), conn=Depends(get_conn
         counts = transfer.import_all(conn, data)
     except ValueError as error:
         raise _bad_request(error) from None
-    return counts | {"safety_copy": saved.name if saved else None,
-                     "has_plan": repository.get_active_plan_id(conn) is not None}
+    return counts | {
+        "safety_copy": saved.name if saved else None,
+        "has_plan": repository.get_active_plan_id(conn) is not None,
+    }
 
 
 @router.get("/health")

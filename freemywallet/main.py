@@ -56,6 +56,7 @@ def create_app(paths: DataPaths | None = None, *, backup_on_start: bool = True) 
         issues = [_issue_from_pydantic(e) for e in error.errors()]
         message = "; ".join(f"{i['field']}: {e.get('msg', '')}" for i, e in zip(issues, error.errors()))
         return JSONResponse(status_code=422, content={"detail": invalid_detail(issues, message)})
+
     app.mount("/locales", StaticFiles(directory=LOCALES_DIR), name="locales")
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

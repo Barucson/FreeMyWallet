@@ -10,7 +10,6 @@ import json
 import sqlite3
 from datetime import datetime
 
-from .database import atomic
 from ..engine.models import Baseline, Plan, Transaction
 from ..engine.serialization import (
     TX_FIELDS,
@@ -21,6 +20,7 @@ from ..engine.serialization import (
     transaction_from_dict,
     transaction_to_dict,
 )
+from .database import atomic
 
 
 def _now() -> str:
@@ -114,10 +114,7 @@ def list_plans(conn: sqlite3.Connection) -> list[dict]:
         " (SELECT MAX(version) FROM plan_versions v WHERE v.plan_id = p.id) AS version"
         " FROM plans p ORDER BY p.id"
     ).fetchall()
-    return [
-        {**dict(r), "is_active": bool(r["is_active"]), "is_demo": bool(r["is_demo"])}
-        for r in rows
-    ]
+    return [{**dict(r), "is_active": bool(r["is_active"]), "is_demo": bool(r["is_demo"])} for r in rows]
 
 
 def get_active_plan_id(conn: sqlite3.Connection) -> int | None:
@@ -214,9 +211,7 @@ def delete_transaction(conn: sqlite3.Connection, plan_id: int, tx_id: int) -> No
 
 
 def list_transactions(conn: sqlite3.Connection, plan_id: int) -> list[Transaction]:
-    rows = conn.execute(
-        "SELECT * FROM transactions WHERE plan_id = ? ORDER BY date, id", (plan_id,)
-    ).fetchall()
+    rows = conn.execute("SELECT * FROM transactions WHERE plan_id = ? ORDER BY date, id", (plan_id,)).fetchall()
     return [_transaction(r) for r in rows]
 
 
@@ -240,9 +235,7 @@ def _transaction(row: sqlite3.Row) -> Transaction:
 def transaction_ids_created_after(conn: sqlite3.Connection, plan_id: int, since: str) -> set[int]:
     """Entries registered after ``since`` (by when they were typed in, not by
     their date: a late entry for last week still counts as new)."""
-    rows = conn.execute(
-        "SELECT id FROM transactions WHERE plan_id = ? AND created_at > ?", (plan_id, since)
-    ).fetchall()
+    rows = conn.execute("SELECT id FROM transactions WHERE plan_id = ? AND created_at > ?", (plan_id, since)).fetchall()
     return {r["id"] for r in rows}
 
 
@@ -258,9 +251,7 @@ def add_checkin(conn: sqlite3.Connection, plan_id: int, created_at: str, report:
     return cur.lastrowid
 
 
-def set_checkin_response(
-    conn: sqlite3.Connection, checkin_id: int, response: str, feedback: dict | None
-) -> None:
+def set_checkin_response(conn: sqlite3.Connection, checkin_id: int, response: str, feedback: dict | None) -> None:
     with atomic(conn):
         conn.execute(
             "UPDATE checkins SET response = ?, feedback_json = ? WHERE id = ?",
@@ -268,9 +259,7 @@ def set_checkin_response(
         )
 
 
-def finish_checkin(
-    conn: sqlite3.Connection, checkin_id: int, result: str, plan_version_id: int | None = None
-) -> None:
+def finish_checkin(conn: sqlite3.Connection, checkin_id: int, result: str, plan_version_id: int | None = None) -> None:
     with atomic(conn):
         conn.execute(
             "UPDATE checkins SET result = ?, plan_version_id = ? WHERE id = ?", (result, plan_version_id, checkin_id)
@@ -284,8 +273,7 @@ def _checkin_dict(row: sqlite3.Row) -> dict:
 
 
 _CHECKIN_SELECT = (
-    "SELECT c.*, v.version AS plan_version FROM checkins c"
-    " LEFT JOIN plan_versions v ON v.id = c.plan_version_id"
+    "SELECT c.*, v.version AS plan_version FROM checkins c LEFT JOIN plan_versions v ON v.id = c.plan_version_id"
 )
 
 
@@ -345,7 +333,6 @@ def get_settings(conn: sqlite3.Connection) -> dict[str, object]:
 def set_setting(conn: sqlite3.Connection, key: str, value: object) -> None:
     with atomic(conn):
         conn.execute(
-            "INSERT INTO settings (key, value) VALUES (?, ?)"
-            " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (key, json.dumps(value, ensure_ascii=False)),
         )

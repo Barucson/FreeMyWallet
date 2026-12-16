@@ -12,6 +12,7 @@ import dataclasses
 from datetime import date
 from typing import Any
 
+from .errors import InputError
 from .models import (
     DEBT_KINDS,
     INSTALLMENTS,
@@ -36,7 +37,6 @@ from .models import (
     StatusThresholds,
     Transaction,
 )
-from .errors import InputError
 from .months import PAYDAY_BUSINESS_DAY, PAYDAY_FIXED_DAY, PAYDAY_KINDS, is_month
 
 # Type-specific transaction fields (on top of type, date, month, amount, note, id).

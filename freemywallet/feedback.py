@@ -92,7 +92,7 @@ def _no_duplicates(items: list, path: str, errors: list[str]) -> None:
         if isinstance(name, str):
             key = name.strip().casefold()
             if key in seen:
-                errors.append(f"{path}: \"{name}\" appears more than once")
+                errors.append(f'{path}: "{name}" appears more than once')
             seen.add(key)
 
 
@@ -186,11 +186,11 @@ def _check_debt(item: dict, path: str, errors: list[str]) -> None:
     if has_installments:
         schedule = item["installments"]
         if not isinstance(schedule, dict) or not schedule:
-            errors.append(f"{path}.installments: must be an object like {{\"2030-05\": 80000}}")
+            errors.append(f'{path}.installments: must be an object like {{"2030-05": 80000}}')
             return
         for month, value in schedule.items():
             if not is_month(month):
-                errors.append(f"{path}.installments: \"{month}\" is not a month (YYYY-MM)")
+                errors.append(f'{path}.installments: "{month}" is not a month (YYYY-MM)')
             _cents(value, f"{path}.installments.{month}", errors)
 
 
@@ -210,8 +210,12 @@ class Change:
 
     def to_dict(self) -> dict:
         return {
-            "key": self.key, "kind": self.kind, "action": self.action,
-            "name": self.name, "before": self.before, "after": self.after,
+            "key": self.key,
+            "kind": self.kind,
+            "action": self.action,
+            "name": self.name,
+            "before": self.before,
+            "after": self.after,
         }
 
 
@@ -229,17 +233,25 @@ def build_changes(plan: dict, feedback: dict) -> tuple[list[Change], list[dict]]
     warnings: list[dict] = []
 
     if "allowance" in suggested and suggested["allowance"] != plan["allowance"]:
-        changes.append(Change("allowance", "allowance", "update", before=plan["allowance"], after=suggested["allowance"]))
+        changes.append(
+            Change("allowance", "allowance", "update", before=plan["allowance"], after=suggested["allowance"])
+        )
 
     for item in suggested.get("categories", []):
         category = _find(plan["categories"], item["name"])
         if category is None:
             warnings.append({"code": "unknown_category", "name": item["name"]})
         elif category["limit"] != item["limit"]:
-            changes.append(Change(
-                f"category:{category['name'].casefold()}", "category", "update",
-                name=category["name"], before=category["limit"], after=item["limit"],
-            ))
+            changes.append(
+                Change(
+                    f"category:{category['name'].casefold()}",
+                    "category",
+                    "update",
+                    name=category["name"],
+                    before=category["limit"],
+                    after=item["limit"],
+                )
+            )
 
     for item in suggested.get("fixed_expenses", []):
         fixed = _find(plan["fixed_expenses"], item["name"])
@@ -254,20 +266,40 @@ def build_changes(plan: dict, feedback: dict) -> tuple[list[Change], list[dict]]
             warnings.append({"code": "fixed_exists", "name": fixed["name"]})
             action = "update"
         if action == "add":
-            changes.append(Change(
-                f"fixed:{item['name'].strip().casefold()}", "fixed", "add",
-                name=item["name"].strip(), before=None, after=item["amount"],
-            ))
+            changes.append(
+                Change(
+                    f"fixed:{item['name'].strip().casefold()}",
+                    "fixed",
+                    "add",
+                    name=item["name"].strip(),
+                    before=None,
+                    after=item["amount"],
+                )
+            )
         elif action == "remove":
-            changes.append(Change(
-                f"fixed:{fixed['name'].casefold()}", "fixed", "remove",
-                name=fixed["name"], before=fixed["amount"], after=None, ref=fixed["id"],
-            ))
+            changes.append(
+                Change(
+                    f"fixed:{fixed['name'].casefold()}",
+                    "fixed",
+                    "remove",
+                    name=fixed["name"],
+                    before=fixed["amount"],
+                    after=None,
+                    ref=fixed["id"],
+                )
+            )
         elif fixed["amount"] != item["amount"]:
-            changes.append(Change(
-                f"fixed:{fixed['name'].casefold()}", "fixed", "update",
-                name=fixed["name"], before=fixed["amount"], after=item["amount"], ref=fixed["id"],
-            ))
+            changes.append(
+                Change(
+                    f"fixed:{fixed['name'].casefold()}",
+                    "fixed",
+                    "update",
+                    name=fixed["name"],
+                    before=fixed["amount"],
+                    after=item["amount"],
+                    ref=fixed["id"],
+                )
+            )
 
     for item in suggested.get("debts", []):
         debt = _find(plan["debts"], item["name"])
@@ -279,8 +311,17 @@ def build_changes(plan: dict, feedback: dict) -> tuple[list[Change], list[dict]]
             if debt["kind"] != "lump_sum":
                 warnings.append({"code": "debt_kind_mismatch", "name": debt["name"]})
             elif debt["amount"] != item["amount"]:
-                changes.append(Change(key, "debt", "update", name=debt["name"],
-                                      before=debt["amount"], after=item["amount"], ref=debt["id"]))
+                changes.append(
+                    Change(
+                        key,
+                        "debt",
+                        "update",
+                        name=debt["name"],
+                        before=debt["amount"],
+                        after=item["amount"],
+                        ref=debt["id"],
+                    )
+                )
             continue
         if debt["kind"] != "installments":
             warnings.append({"code": "debt_kind_mismatch", "name": debt["name"]})
@@ -290,11 +331,17 @@ def build_changes(plan: dict, feedback: dict) -> tuple[list[Change], list[dict]]
         new = {m: v for m, v in {**old, **item["installments"]}.items() if v > 0}
         if new != old:
             months = sorted(set(old) | set(new))
-            changes.append(Change(
-                key, "debt", "update", name=debt["name"], ref=debt["id"],
-                before={m: old[m] for m in months if old.get(m) != new.get(m) and m in old},
-                after={m: new[m] for m in months if old.get(m) != new.get(m) and m in new},
-            ))
+            changes.append(
+                Change(
+                    key,
+                    "debt",
+                    "update",
+                    name=debt["name"],
+                    ref=debt["id"],
+                    before={m: old[m] for m in months if old.get(m) != new.get(m) and m in old},
+                    after={m: new[m] for m in months if old.get(m) != new.get(m) and m in new},
+                )
+            )
 
     if "priority_order" in suggested:
         names = {d["id"]: d["name"] for d in plan["debts"]}
@@ -309,10 +356,16 @@ def build_changes(plan: dict, feedback: dict) -> tuple[list[Change], list[dict]]
         current = list(plan["priority"])
         new_order = ids + [i for i in current if i not in ids]
         if ids and new_order != current:
-            changes.append(Change(
-                "priority", "priority", "update",
-                before=[names[i] for i in current], after=[names[i] for i in new_order], order=new_order,
-            ))
+            changes.append(
+                Change(
+                    "priority",
+                    "priority",
+                    "update",
+                    before=[names[i] for i in current],
+                    after=[names[i] for i in new_order],
+                    order=new_order,
+                )
+            )
 
     if suggested.get("reset_baseline") is True:
         changes.append(Change("reset_baseline", "reset_baseline", "update", before=False, after=True))

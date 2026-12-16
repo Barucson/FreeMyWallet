@@ -132,8 +132,15 @@ def read_backup(data: Any) -> dict:
     plans = []
     for i, item in enumerate(_list(data, "plans")):
         r = _Reader(item, f"plans[{i}]")
-        plans.append({"id": r.int("id", minimum=1), "name": r.text("name"), "is_active": r.bool("is_active"),
-                      "is_demo": r.bool("is_demo"), "created_at": r.text("created_at")})
+        plans.append(
+            {
+                "id": r.int("id", minimum=1),
+                "name": r.text("name"),
+                "is_active": r.bool("is_active"),
+                "is_demo": r.bool("is_demo"),
+                "created_at": r.text("created_at"),
+            }
+        )
     plan_ids = {p["id"] for p in plans}
     if len(plan_ids) != len(plans):
         raise InputError("repeated_id", field="plans")
@@ -146,16 +153,23 @@ def read_backup(data: Any) -> dict:
     for i, item in enumerate(_list(data, "plan_versions")):
         r = _Reader(item, f"plan_versions[{i}]")
         version = {
-            "id": r.int("id", minimum=1), "plan_id": r.int("plan_id"), "version": r.int("version", minimum=1),
-            "created_at": r.text("created_at"), "source": r.text("source"), "note": r.text("note", default=""),
-            "plan": r.parse("data", plan_from_dict), "baseline": r.parse("baseline", baseline_from_dict),
+            "id": r.int("id", minimum=1),
+            "plan_id": r.int("plan_id"),
+            "version": r.int("version", minimum=1),
+            "created_at": r.text("created_at"),
+            "source": r.text("source"),
+            "note": r.text("note", default=""),
+            "plan": r.parse("data", plan_from_dict),
+            "baseline": r.parse("baseline", baseline_from_dict),
         }
         if version["plan_id"] not in plan_ids:
             raise InputError("no_such_plan", field=f"plan_versions[{i}].plan_id")
         versions.append(version)
         if version["version"] >= latest.get(version["plan_id"], {"version": 0})["version"]:
             latest[version["plan_id"]] = version
-    if len({v["id"] for v in versions}) != len(versions) or len({(v["plan_id"], v["version"]) for v in versions}) != len(versions):
+    if len({v["id"] for v in versions}) != len(versions) or len(
+        {(v["plan_id"], v["version"]) for v in versions}
+    ) != len(versions):
         raise InputError("repeated_version", field="plan_versions")
     missing = plan_ids - set(latest)
     if missing:
@@ -167,8 +181,14 @@ def read_backup(data: Any) -> dict:
         plan_id = r.int("plan_id")
         if plan_id not in plan_ids:
             raise InputError("no_such_plan", field=f"transactions[{i}].plan_id")
-        fields = {**(r.obj("details") or {}), "type": r.text("type"), "date": r.text("date"),
-                  "month": r.text("month"), "amount": r.int("amount"), "note": r.text("note", default="")}
+        fields = {
+            **(r.obj("details") or {}),
+            "type": r.text("type"),
+            "date": r.text("date"),
+            "month": r.text("month"),
+            "amount": r.int("amount"),
+            "note": r.text("note", default=""),
+        }
         try:
             tx = transaction_from_dict(fields)
         except InputError as error:
@@ -176,8 +196,9 @@ def read_backup(data: Any) -> dict:
         errors = validate_transaction(tx, latest[plan_id]["plan"])
         if errors:
             raise InputError.of(errors).inside(f"transactions[{i}]")
-        transactions.append({"id": r.int("id", minimum=1), "plan_id": plan_id, "tx": tx,
-                             "created_at": r.text("created_at")})
+        transactions.append(
+            {"id": r.int("id", minimum=1), "plan_id": plan_id, "tx": tx, "created_at": r.text("created_at")}
+        )
     if len({t["id"] for t in transactions}) != len(transactions):
         raise InputError("repeated_id", field="transactions")
 
@@ -186,9 +207,13 @@ def read_backup(data: Any) -> dict:
     for i, item in enumerate(_list(data, "checkins")):
         r = _Reader(item, f"checkins[{i}]")
         checkin = {
-            "id": r.int("id", minimum=1), "plan_id": r.int("plan_id"), "created_at": r.text("created_at"),
-            "report": r.text("report", default=""), "response": r.text("response", default=""),
-            "feedback": r.obj("feedback", nullable=True), "result": r.text("result", default="none"),
+            "id": r.int("id", minimum=1),
+            "plan_id": r.int("plan_id"),
+            "created_at": r.text("created_at"),
+            "report": r.text("report", default=""),
+            "response": r.text("response", default=""),
+            "feedback": r.obj("feedback", nullable=True),
+            "result": r.text("result", default="none"),
             "plan_version_id": r.int("plan_version_id", nullable=True),
         }
         if checkin["plan_id"] not in plan_ids:
@@ -202,16 +227,29 @@ def read_backup(data: Any) -> dict:
     goals = []
     for i, item in enumerate(_list(data, "goals")):
         r = _Reader(item, f"goals[{i}]")
-        goals.append({"id": r.int("id", minimum=1), "name": r.text("name"), "amount": r.int("amount", minimum=0),
-                      "priority": r.int("priority"), "note": r.text("note", default=""),
-                      "created_at": r.text("created_at")})
+        goals.append(
+            {
+                "id": r.int("id", minimum=1),
+                "name": r.text("name"),
+                "amount": r.int("amount", minimum=0),
+                "priority": r.int("priority"),
+                "note": r.text("note", default=""),
+                "created_at": r.text("created_at"),
+            }
+        )
 
     settings = data.get("settings", {})
     if not isinstance(settings, dict):
         raise InputError("not_object", field="settings")
 
-    return {"plans": plans, "versions": versions, "transactions": transactions,
-            "checkins": checkins, "goals": goals, "settings": settings}
+    return {
+        "plans": plans,
+        "versions": versions,
+        "transactions": transactions,
+        "checkins": checkins,
+        "goals": goals,
+        "settings": settings,
+    }
 
 
 def import_all(conn: sqlite3.Connection, data: Any) -> dict:
@@ -223,21 +261,45 @@ def import_all(conn: sqlite3.Connection, data: Any) -> dict:
                 conn.execute(f"DELETE FROM {table}")  # noqa: S608 (fixed table names)
             conn.executemany(
                 "INSERT INTO plans (id, name, is_active, is_demo, created_at) VALUES (?, ?, ?, ?, ?)",
-                [(p["id"], p["name"], int(p["is_active"]), int(p["is_demo"]), p["created_at"]) for p in backup["plans"]],
+                [
+                    (p["id"], p["name"], int(p["is_active"]), int(p["is_demo"]), p["created_at"])
+                    for p in backup["plans"]
+                ],
             )
             conn.executemany(
                 "INSERT INTO plan_versions (id, plan_id, version, created_at, source, note, data, baseline)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                [(v["id"], v["plan_id"], v["version"], v["created_at"], v["source"], v["note"],
-                  json.dumps(plan_to_dict(v["plan"]), ensure_ascii=False),
-                  json.dumps(baseline_to_dict(v["baseline"]), ensure_ascii=False)) for v in backup["versions"]],
+                [
+                    (
+                        v["id"],
+                        v["plan_id"],
+                        v["version"],
+                        v["created_at"],
+                        v["source"],
+                        v["note"],
+                        json.dumps(plan_to_dict(v["plan"]), ensure_ascii=False),
+                        json.dumps(baseline_to_dict(v["baseline"]), ensure_ascii=False),
+                    )
+                    for v in backup["versions"]
+                ],
             )
             rows = []
             for t in backup["transactions"]:
                 tx = t["tx"]
                 as_dict = transaction_to_dict(tx)
-                rows.append((t["id"], t["plan_id"], tx.type, as_dict["date"], tx.month, tx.amount, tx.note,
-                             _details(as_dict), t["created_at"]))
+                rows.append(
+                    (
+                        t["id"],
+                        t["plan_id"],
+                        tx.type,
+                        as_dict["date"],
+                        tx.month,
+                        tx.amount,
+                        tx.note,
+                        _details(as_dict),
+                        t["created_at"],
+                    )
+                )
             conn.executemany(
                 "INSERT INTO transactions (id, plan_id, type, date, month, amount, note, details, created_at)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -246,9 +308,19 @@ def import_all(conn: sqlite3.Connection, data: Any) -> dict:
             conn.executemany(
                 "INSERT INTO checkins (id, plan_id, created_at, report, response, feedback_json, result, plan_version_id)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                [(c["id"], c["plan_id"], c["created_at"], c["report"], c["response"],
-                  json.dumps(c["feedback"], ensure_ascii=False) if c["feedback"] is not None else None,
-                  c["result"], c["plan_version_id"]) for c in backup["checkins"]],
+                [
+                    (
+                        c["id"],
+                        c["plan_id"],
+                        c["created_at"],
+                        c["report"],
+                        c["response"],
+                        json.dumps(c["feedback"], ensure_ascii=False) if c["feedback"] is not None else None,
+                        c["result"],
+                        c["plan_version_id"],
+                    )
+                    for c in backup["checkins"]
+                ],
             )
             conn.executemany(
                 "INSERT INTO goals (id, name, amount, priority, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",

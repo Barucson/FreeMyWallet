@@ -7,7 +7,6 @@ from datetime import date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from .support import local_client
 
 from freemywallet import feedback as fb
 from freemywallet.api.routes import get_now, get_today
@@ -16,6 +15,8 @@ from freemywallet.db import repository
 from freemywallet.demo import demo_plan_dict
 from freemywallet.engine import plan_from_dict, plan_to_dict
 from freemywallet.report import HEADER, money
+
+from .support import local_client
 
 TODAY = date(2026, 12, 15)
 NOW = datetime(2026, 12, 15, 9, 30)
@@ -27,8 +28,13 @@ def block(data: dict | str) -> str:
 
 
 def feedback(**changes) -> dict:
-    return {"schema_version": 1, "assessment": "worse", "summary": "Spend less.", "changes": changes,
-            "recommendations": ["Cook at home"]}
+    return {
+        "schema_version": 1,
+        "assessment": "worse",
+        "summary": "Spend less.",
+        "changes": changes,
+        "recommendations": ["Cook at home"],
+    }
 
 
 # ---------------------------------------------------------------- extraction
@@ -61,9 +67,17 @@ def test_schema_errors_are_listed_not_fixed():
     result = fb.extract_feedback(block(bad))
     assert result.status == "invalid"
     text = "\n".join(result.errors)
-    for expected in ("changes.allowance", "changes.allowence: unknown field", "assessment",
-                     "categories[0].limit: required", "fixed_expenses[0].amount: required",
-                     "\"May\" is not a month", "debts[1]: give either", "priority_order", "reset_baseline"):
+    for expected in (
+        "changes.allowance",
+        "changes.allowence: unknown field",
+        "assessment",
+        "categories[0].limit: required",
+        "fixed_expenses[0].amount: required",
+        '"May" is not a month',
+        "debts[1]: give either",
+        "priority_order",
+        "reset_baseline",
+    ):
         assert expected in text, expected
 
 
@@ -80,24 +94,31 @@ def demo() -> dict:
 
 
 def test_build_changes_matches_names_without_case_and_skips_no_ops(demo):
-    changes, warnings = fb.build_changes(demo, feedback(
-        allowance=90_000,
-        categories=[{"name": "lazer", "limit": 15_000}, {"name": "Outros", "limit": None}, {"name": "Pets", "limit": 1}],
-        fixed_expenses=[
-            {"name": "INTERNET", "amount": 8_000, "action": "update"},
-            {"name": "Celular", "action": "remove"},
-            {"name": "Academia", "amount": 9_000, "action": "add"},
-            {"name": "Aluguel", "amount": 45_000, "action": "keep"},
-            {"name": "Streaming", "action": "remove"},
-        ],
-        debts=[
-            {"name": "Cartão", "installments": {"2030-05": 80_000, "2030-06": 0, "2030-07": 10_000}},
-            {"name": "Reserva de emergência a recompor", "amount": 200_000},
-            {"name": "Carro", "amount": 1},
-        ],
-        priority_order=["Cartão"],
-        reset_baseline=True,
-    ))
+    changes, warnings = fb.build_changes(
+        demo,
+        feedback(
+            allowance=90_000,
+            categories=[
+                {"name": "lazer", "limit": 15_000},
+                {"name": "Outros", "limit": None},
+                {"name": "Pets", "limit": 1},
+            ],
+            fixed_expenses=[
+                {"name": "INTERNET", "amount": 8_000, "action": "update"},
+                {"name": "Celular", "action": "remove"},
+                {"name": "Academia", "amount": 9_000, "action": "add"},
+                {"name": "Aluguel", "amount": 45_000, "action": "keep"},
+                {"name": "Streaming", "action": "remove"},
+            ],
+            debts=[
+                {"name": "Cartão", "installments": {"2030-05": 80_000, "2030-06": 0, "2030-07": 10_000}},
+                {"name": "Reserva de emergência a recompor", "amount": 200_000},
+                {"name": "Carro", "amount": 1},
+            ],
+            priority_order=["Cartão"],
+            reset_baseline=True,
+        ),
+    )
     by_key = {c.key: c for c in changes}
     assert by_key["allowance"].after == 90_000
     assert by_key["category:lazer"].name == "Lazer" and by_key["category:lazer"].after == 15_000
@@ -112,28 +133,42 @@ def test_build_changes_matches_names_without_case_and_skips_no_ops(demo):
     assert by_key["priority"].after == ["Cartão", "Reserva de emergência a recompor"]
     assert "reset_baseline" in by_key
     assert {(w["code"], w["name"]) for w in warnings} == {
-        ("unknown_category", "Pets"), ("unknown_fixed", "Streaming"), ("unknown_debt", "Carro"),
+        ("unknown_category", "Pets"),
+        ("unknown_fixed", "Streaming"),
+        ("unknown_debt", "Carro"),
     }
 
 
 def test_kind_mismatch_and_existing_fixed_are_warnings(demo):
-    changes, warnings = fb.build_changes(demo, feedback(
-        debts=[{"name": "Cartão", "amount": 1}, {"name": "Reserva de emergência a recompor", "installments": {"2030-01": 1}}],
-        fixed_expenses=[{"name": "Internet", "amount": 12_000, "action": "add"}],
-        priority_order=["Reserva de emergência a recompor", "Cartão"],  # the current order
-    ))
+    changes, warnings = fb.build_changes(
+        demo,
+        feedback(
+            debts=[
+                {"name": "Cartão", "amount": 1},
+                {"name": "Reserva de emergência a recompor", "installments": {"2030-01": 1}},
+            ],
+            fixed_expenses=[{"name": "Internet", "amount": 12_000, "action": "add"}],
+            priority_order=["Reserva de emergência a recompor", "Cartão"],  # the current order
+        ),
+    )
     assert [c.key for c in changes] == ["fixed:internet"]
     assert changes[0].action == "update"
     assert [w["code"] for w in warnings] == ["fixed_exists", "debt_kind_mismatch", "debt_kind_mismatch"]
 
 
 def test_apply_only_the_chosen_changes(demo):
-    changes, _ = fb.build_changes(demo, feedback(
-        allowance=90_000,
-        fixed_expenses=[{"name": "Celular", "action": "remove"}, {"name": "Academia", "amount": 9_000, "action": "add"}],
-        debts=[{"name": "Cartão", "installments": {"2030-05": 80_000, "2030-06": 0}}],
-        priority_order=["Cartão"],
-    ))
+    changes, _ = fb.build_changes(
+        demo,
+        feedback(
+            allowance=90_000,
+            fixed_expenses=[
+                {"name": "Celular", "action": "remove"},
+                {"name": "Academia", "amount": 9_000, "action": "add"},
+            ],
+            debts=[{"name": "Cartão", "installments": {"2030-05": 80_000, "2030-06": 0}}],
+            priority_order=["Cartão"],
+        ),
+    )
     result, reset = fb.apply_changes(demo, changes, {"fixed:celular", "fixed:academia", "debt:cartão", "priority"})
     assert reset is False
     assert result["allowance"] == 100_000  # not chosen
@@ -196,17 +231,31 @@ def create(client) -> dict:
 def test_report_is_copied_saved_and_stored(app_and_client):
     app, client = app_and_client
     create(client)
-    client.post("/api/transactions", json={
-        "type": "allowance_expense", "date": "2026-12-10", "month": "2026-12", "amount": 4_500,
-        "category": "Lazer", "note": "Cinema",
-    })
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "allowance_expense",
+            "date": "2026-12-10",
+            "month": "2026-12",
+            "amount": 4_500,
+            "category": "Lazer",
+            "note": "Cinema",
+        },
+    )
     response = client.post("/api/checkins/report", json={"language": "pt-BR"})
     assert response.status_code == 201, response.text
     report = response.json()
     text = report["report"]
     assert text.startswith(HEADER)
-    for section in ("## Instructions for the AI", "## Summary", "## Current cycle", "## Plan vs actual (monthly)",
-                    "## Transactions since last check-in", "## New card purchases", "## Raw data (JSON)"):
+    for section in (
+        "## Instructions for the AI",
+        "## Summary",
+        "## Current cycle",
+        "## Plan vs actual (monthly)",
+        "## Transactions since last check-in",
+        "## New card purchases",
+        "## Raw data (JSON)",
+    ):
         assert section in text, section
     assert "Você está me ajudando" in text and "```json freemywallet-feedback" in text
     assert "Cinema" in text and "First check-in" in text
@@ -251,8 +300,9 @@ def test_import_goes_with_the_waiting_report(client):
     assert detail["has_report"] and detail["state"] == "ready"
     assert detail["assessment"] == "worse" and detail["summary"] == "Spend less."
     assert detail["recommendations"] == ["Cook at home"]
-    assert detail["changes"] == [{"key": "allowance", "kind": "allowance", "action": "update",
-                                  "name": "", "before": 80_000, "after": 130_000}]
+    assert detail["changes"] == [
+        {"key": "allowance", "kind": "allowance", "action": "update", "name": "", "before": 80_000, "after": 130_000}
+    ]
     # The next answer has no report waiting: it starts a check-in of its own.
     other = client.post("/api/checkins/import", json={"response": "Only words."}).json()
     assert other["id"] != report["checkin_id"] and not other["has_report"]
@@ -317,10 +367,16 @@ def test_apply_everything_with_a_new_baseline(client):
 
 def test_changes_that_break_entries_are_refused(client):
     info = create(client)
-    client.post("/api/transactions", json={
-        "type": "fixed_expense_paid", "date": "2026-12-05", "month": "2026-12", "amount": 100_000,
-        "fixed_expense_id": info["plan"]["fixed_expenses"][0]["id"],
-    })
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "fixed_expense_paid",
+            "date": "2026-12-05",
+            "month": "2026-12",
+            "amount": 100_000,
+            "fixed_expense_id": info["plan"]["fixed_expenses"][0]["id"],
+        },
+    )
     text = block(feedback(fixed_expenses=[{"name": "Aluguel", "action": "remove"}]))
     checkin = client.post("/api/checkins/import", json={"response": text}).json()
     response = client.post(f"/api/checkins/{checkin['id']}/apply", json={"keys": ["fixed:aluguel"]})

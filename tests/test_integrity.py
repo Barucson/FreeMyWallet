@@ -120,8 +120,9 @@ def test_concurrent_writers_wait_for_each_other(db_path, plan):
         connection = database.connect(db_path)
         try:
             for _ in range(5):
-                repository.add_version(connection, plan_id, plan, create_baseline(plan, [], BEFORE_START),
-                                       source="edit")
+                repository.add_version(
+                    connection, plan_id, plan, create_baseline(plan, [], BEFORE_START), source="edit"
+                )
         except Exception as error:  # pragma: no cover - reported below
             errors.append(error)
         finally:
@@ -163,8 +164,10 @@ def test_a_failing_migration_changes_nothing(tmp_path, monkeypatch):
 def test_integrity_check(conn):
     assert database.check_integrity(conn) == []
     conn.execute("PRAGMA foreign_keys = OFF")
-    conn.execute("INSERT INTO transactions (plan_id, type, date, month, amount, created_at)"
-                 " VALUES (999, 'income', '2030-01-01', '2030-01', 1, 'x')")
+    conn.execute(
+        "INSERT INTO transactions (plan_id, type, date, month, amount, created_at)"
+        " VALUES (999, 'income', '2030-01-01', '2030-01', 1, 'x')"
+    )
     conn.execute("PRAGMA foreign_keys = ON")
     assert database.check_integrity(conn) == ["transactions row 1 points to a missing plans"]
 
@@ -175,8 +178,10 @@ def test_startup_reports_integrity_problems(tmp_path, caplog):
     conn = database.connect(paths.database)
     database.migrate(conn)
     conn.execute("PRAGMA foreign_keys = OFF")
-    conn.execute("INSERT INTO plan_versions (plan_id, version, created_at, source, data, baseline)"
-                 " VALUES (7, 1, 'x', 'wizard', '{}', '{}')")
+    conn.execute(
+        "INSERT INTO plan_versions (plan_id, version, created_at, source, data, baseline)"
+        " VALUES (7, 1, 'x', 'wizard', '{}', '{}')"
+    )
     conn.close()
     with caplog.at_level("ERROR"), local_client(create_app(paths, backup_on_start=False)) as client:
         health = client.get("/api/health").json()

@@ -6,11 +6,12 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from .support import local_client
 
 from freemywallet.api.routes import get_today
 from freemywallet.config import DataPaths
 from freemywallet.main import create_app
+
+from .support import local_client
 
 TODAY = date(2026, 12, 15)
 
@@ -103,9 +104,16 @@ def test_edit_can_add_a_debt_and_reorder_priority(client):
 def test_cannot_remove_a_debt_that_has_payments(client):
     info = create(client)
     card = debt_id(info, "Cartão")
-    client.post("/api/transactions", json={
-        "type": "installment_paid", "date": "2026-12-07", "month": "2026-12", "amount": 60_000, "debt_id": card,
-    })
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "installment_paid",
+            "date": "2026-12-07",
+            "month": "2026-12",
+            "amount": 60_000,
+            "debt_id": card,
+        },
+    )
     plan = info["plan"]
     edited = plan | {"debts": [d for d in plan["debts"] if d["id"] != card], "priority": []}
     response = client.put("/api/plan", json={"plan": edited})
@@ -115,10 +123,16 @@ def test_cannot_remove_a_debt_that_has_payments(client):
 
 def test_renaming_a_category_moves_its_entries(client):
     info = create(client)
-    client.post("/api/transactions", json={
-        "type": "allowance_expense", "date": "2026-12-10", "month": "2026-12", "amount": 3_000,
-        "category": "Alimentação",
-    })
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "allowance_expense",
+            "date": "2026-12-10",
+            "month": "2026-12",
+            "amount": 3_000,
+            "category": "Alimentação",
+        },
+    )
     plan = info["plan"]
     edited = plan | {"categories": [{"name": "Mercado", "limit": None}, {"name": "Lazer", "limit": None}]}
 
@@ -133,10 +147,16 @@ def test_renaming_a_category_moves_its_entries(client):
 
 def test_swapping_two_category_names(client):
     info = create(client)
-    client.post("/api/transactions", json={
-        "type": "allowance_expense", "date": "2026-12-10", "month": "2026-12", "amount": 3_000,
-        "category": "Lazer",
-    })
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "allowance_expense",
+            "date": "2026-12-10",
+            "month": "2026-12",
+            "amount": 3_000,
+            "category": "Lazer",
+        },
+    )
     edited = info["plan"] | {"categories": [{"name": "Lazer", "limit": None}, {"name": "Alimentação", "limit": None}]}
     renames = {"Alimentação": "Lazer", "Lazer": "Alimentação"}
     assert client.put("/api/plan", json={"plan": edited, "category_renames": renames}).status_code == 200
@@ -174,10 +194,16 @@ def test_versions_and_revert(client):
 
 def test_revert_keeps_categories_that_have_entries(client):
     info = create(client)
-    client.post("/api/transactions", json={
-        "type": "allowance_expense", "date": "2026-12-10", "month": "2026-12", "amount": 3_000,
-        "category": "Alimentação",
-    })
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "allowance_expense",
+            "date": "2026-12-10",
+            "month": "2026-12",
+            "amount": 3_000,
+            "category": "Alimentação",
+        },
+    )
     edited = info["plan"] | {"categories": [{"name": "Mercado", "limit": None}, {"name": "Lazer", "limit": None}]}
     client.put("/api/plan", json={"plan": edited, "category_renames": {"Alimentação": "Mercado"}})
     first = client.get("/api/plan/versions").json()[-1]["id"]
@@ -192,9 +218,16 @@ def test_revert_refuses_when_a_debt_with_entries_would_disappear(client):
     plan = info["plan"]
     new = {"id": "tio-abc123", "name": "Tio", "kind": "lump_sum", "amount": 10_000}
     client.put("/api/plan", json={"plan": plan | {"debts": [*plan["debts"], new]}})
-    client.post("/api/transactions", json={
-        "type": "lump_sum_payment", "date": "2026-12-10", "month": "2026-12", "amount": 5_000, "debt_id": "tio-abc123",
-    })
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "lump_sum_payment",
+            "date": "2026-12-10",
+            "month": "2026-12",
+            "amount": 5_000,
+            "debt_id": "tio-abc123",
+        },
+    )
     first = client.get("/api/plan/versions").json()[-1]["id"]
     response = client.post(f"/api/plan/versions/{first}/revert")
     assert response.status_code == 422

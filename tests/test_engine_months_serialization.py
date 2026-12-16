@@ -24,7 +24,6 @@ from freemywallet.engine.months import (
 
 from .conftest import BEFORE_START
 
-
 # ---------------------------------------------------------------- months
 
 
@@ -141,9 +140,7 @@ def test_transaction_rejects_bad_values():
     with pytest.raises(ValueError, match="type"):
         transaction_from_dict({**base, "type": "gift", "amount": 1})
     with pytest.raises(ValueError, match="amount \\+ discount"):
-        transaction_from_dict(
-            {**base, "type": "prepayment", "amount": 100, "debt_id": "x", "months": {"2030-06": 50}}
-        )
+        transaction_from_dict({**base, "type": "prepayment", "amount": 100, "debt_id": "x", "months": {"2030-06": 50}})
     # Balance adjustments are signed but cannot be zero.
     assert transaction_from_dict({**base, "type": "balance_adjustment", "amount": -500}).amount == -500
     with pytest.raises(ValueError, match="zero"):

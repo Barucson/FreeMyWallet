@@ -133,9 +133,7 @@ def migrate(conn: sqlite3.Connection) -> int:
         # COMMIT. user_version lives in the database header and is part of
         # the same transaction.
         try:
-            conn.executescript(
-                f"BEGIN IMMEDIATE;\n{MIGRATIONS[index]}\nPRAGMA user_version = {index + 1};\nCOMMIT;"
-            )
+            conn.executescript(f"BEGIN IMMEDIATE;\n{MIGRATIONS[index]}\nPRAGMA user_version = {index + 1};\nCOMMIT;")
         except BaseException:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")

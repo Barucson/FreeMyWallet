@@ -10,10 +10,10 @@ import webbrowser
 if sys.version_info < (3, 11):
     sys.exit("FreeMyWallet needs Python 3.11 or newer.")
 
-import uvicorn  # noqa: E402
+import uvicorn
 
-from .config import DEFAULT_PORT, HOST  # noqa: E402
-from .main import create_app  # noqa: E402
+from .config import DEFAULT_PORT, HOST
+from .main import create_app
 
 
 def main() -> None:

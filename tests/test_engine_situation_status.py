@@ -101,7 +101,9 @@ def test_following_the_plan_is_green(plan):
 
 def test_one_month_late_is_yellow(plan):
     baseline = create_baseline(plan, [], BEFORE_START)
-    purchase = make_tx(type="new_card_purchase", debt_id=CARD, amount=120_000, installments_count=3, first_month="2030-02")
+    purchase = make_tx(
+        type="new_card_purchase", debt_id=CARD, amount=120_000, installments_count=3, first_month="2030-02"
+    )
     result = analyze(plan, baseline, [purchase], TODAY)
     assert result.comparison.standing == LATE
     assert result.comparison.delay_months == 1
@@ -112,7 +114,9 @@ def test_one_month_late_is_yellow(plan):
 
 def test_more_than_one_month_late_is_red(plan):
     baseline = create_baseline(plan, [], BEFORE_START)
-    purchase = make_tx(type="new_card_purchase", debt_id=CARD, amount=600_000, installments_count=6, first_month="2030-02")
+    purchase = make_tx(
+        type="new_card_purchase", debt_id=CARD, amount=600_000, installments_count=6, first_month="2030-02"
+    )
     result = analyze(plan, baseline, [purchase], TODAY)
     assert result.comparison.delay_months >= 2
     assert result.status.level == RED
@@ -148,7 +152,9 @@ def test_extra_payment_is_ahead(plan):
 def test_simulation_does_not_change_inputs(plan):
     baseline = create_baseline(plan, [], BEFORE_START)
     txs: list = []
-    purchase = make_tx(type="new_card_purchase", debt_id=CARD, amount=120_000, installments_count=3, first_month="2030-02")
+    purchase = make_tx(
+        type="new_card_purchase", debt_id=CARD, amount=120_000, installments_count=3, first_month="2030-02"
+    )
     sim = simulate(plan, baseline, txs, purchase, TODAY)
     assert sim.before.projection.payoff_month == "2030-04"
     assert sim.after.projection.payoff_month == "2030-05"

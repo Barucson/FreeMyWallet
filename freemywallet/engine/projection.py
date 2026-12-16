@@ -152,12 +152,7 @@ def _project_month(plan: Plan, state: DebtState, month: str, free: int, kind: st
     cash = free
 
     # 1. Due installments, oldest month first so overdue ones are settled first.
-    due_items = sorted(
-        (m, debt_id)
-        for debt_id, schedule in state.schedules.items()
-        for m in schedule
-        if m <= month
-    )
+    due_items = sorted((m, debt_id) for debt_id, schedule in state.schedules.items() for m in schedule if m <= month)
     due = sum(state.schedules[debt_id][m] for m, debt_id in due_items)
     paid_due = 0
     for m, debt_id in due_items:
@@ -283,7 +278,11 @@ def _merge_payments(row: MonthRow, already: dict) -> None:
     row.available += sum(already["by_debt"].values())
     row.due += already["due"]
     row.paid_due += already["due"]
-    for target, source in ((row.lump_sum, already["lump"]), (row.prepaid, already["prepaid"]), (row.paid_by_debt, already["by_debt"])):
+    for target, source in (
+        (row.lump_sum, already["lump"]),
+        (row.prepaid, already["prepaid"]),
+        (row.paid_by_debt, already["by_debt"]),
+    ):
         for debt_id, amount in source.items():
             target[debt_id] = target.get(debt_id, 0) + amount
 

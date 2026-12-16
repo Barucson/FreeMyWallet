@@ -71,20 +71,28 @@ def demo_transactions(plan: dict, today: date) -> list[dict]:
     food, leisure, transport = (c["name"] for c in plan["categories"][:3])
     start = first_day(month)
     txs: list[dict] = [
-        {"type": "balance_adjustment", "date": start.isoformat(), "month": month, "amount": 35_000,
-         "note": "Saldo inicial" if pt else "Opening balance"},
+        {
+            "type": "balance_adjustment",
+            "date": start.isoformat(),
+            "month": month,
+            "amount": 35_000,
+            "note": "Saldo inicial" if pt else "Opening balance",
+        },
     ]
     payday = payday_for(month, plan["payday"]["kind"], plan["payday"]["day"])
     spend_from = start
     if payday <= today:
         day = payday.isoformat()
         txs += [
-            {"type": "income", "date": day, "month": month, "amount": 400_000,
-             "note": "Salário" if pt else "Salary"},
-            {"type": "fixed_expense_paid", "date": day, "month": month, "amount": 45_000,
-             "fixed_expense_id": "demo-rent"},
-            {"type": "installment_paid", "date": day, "month": month, "amount": 180_000,
-             "debt_id": DEMO_CARD_ID},
+            {"type": "income", "date": day, "month": month, "amount": 400_000, "note": "Salário" if pt else "Salary"},
+            {
+                "type": "fixed_expense_paid",
+                "date": day,
+                "month": month,
+                "amount": 45_000,
+                "fixed_expense_id": "demo-rent",
+            },
+            {"type": "installment_paid", "date": day, "month": month, "amount": 180_000, "debt_id": DEMO_CARD_ID},
         ]
         spend_from = payday
     # Allowance spending spread between the cycle start and today, at about
@@ -102,6 +110,15 @@ def demo_transactions(plan: dict, today: date) -> list[dict]:
         if amount <= 0:
             continue
         day = spend_from + timedelta(days=offset)
-        txs.append({"type": "allowance_expense", "date": day.isoformat(), "month": month_of(day),
-                    "amount": amount, "category": category, "method": "pix", "note": note})
+        txs.append(
+            {
+                "type": "allowance_expense",
+                "date": day.isoformat(),
+                "month": month_of(day),
+                "amount": amount,
+                "category": category,
+                "method": "pix",
+                "note": note,
+            }
+        )
     return txs

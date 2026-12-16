@@ -4,7 +4,6 @@ import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
-from .support import local_client
 
 from freemywallet.config import DataPaths
 from freemywallet.db import database, repository
@@ -12,6 +11,7 @@ from freemywallet.engine import create_baseline
 from freemywallet.main import create_app
 
 from .conftest import BEFORE_START, make_tx
+from .support import local_client
 
 
 @pytest.fixture

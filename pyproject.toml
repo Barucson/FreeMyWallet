@@ -8,3 +8,60 @@ license = "MIT"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "--strict-markers"
+# Warnings are errors: a deprecation shows up in CI the day it appears, not
+# the day the dependency removes the feature.
+filterwarnings = [
+    "error",
+    # Starlette's TestClient warns about the httpx package it is built on;
+    # the app itself does not use httpx.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
+
+[tool.coverage.run]
+source = ["freemywallet"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["static/vendor"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import order
+    "UP",       # newer Python syntax
+    "B",        # likely bugs
+    "S",        # security (bandit)
+    "BLE",      # blind except
+    "C4",       # comprehensions
+    "SIM",      # simplifications
+    "PT",       # pytest style
+    "RUF",      # ruff's own
+]
+ignore = [
+    "PT018",    # several conditions in one assert read fine in these tests
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108"]   # asserts and fake secrets/paths are what tests are made of
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency markers are meant to be called in defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Body", "fastapi.Query", "fastapi.params.Depends"]
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["freemywallet"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+no_implicit_optional = true
+check_untyped_defs = true

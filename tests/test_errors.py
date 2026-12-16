@@ -8,7 +8,6 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from .support import local_client
 
 from freemywallet.api.routes import get_today
 from freemywallet.config import LOCALES_DIR, DataPaths
@@ -16,11 +15,18 @@ from freemywallet.engine import plan_from_dict
 from freemywallet.engine.errors import MESSAGES, InputError
 from freemywallet.main import create_app
 
+from .support import local_client
 from .test_service_api import wizard_plan
 
 TODAY = date(2026, 12, 15)
-NOT_FOUND_CODES = ["no_active_plan", "plan_not_found", "version_not_found", "checkin_not_found",
-                   "transaction_not_found", "goal_not_found"]
+NOT_FOUND_CODES = [
+    "no_active_plan",
+    "plan_not_found",
+    "version_not_found",
+    "checkin_not_found",
+    "transaction_not_found",
+    "goal_not_found",
+]
 
 
 @pytest.fixture
@@ -115,8 +121,13 @@ def test_missing_things_have_a_code(client):
 
 def test_backup_errors_say_which_record(client):
     client.post("/api/plans", json={"plan": wizard_plan()})
-    expense = {"type": "allowance_expense", "date": "2026-12-15", "month": "2026-12",
-               "amount": 2_500, "category": "Alimentação"}
+    expense = {
+        "type": "allowance_expense",
+        "date": "2026-12-15",
+        "month": "2026-12",
+        "amount": 2_500,
+        "category": "Alimentação",
+    }
     client.post("/api/transactions", json=expense)
     backup = copy.deepcopy(client.get("/api/backup").json())
     backup["transactions"][0]["details"]["category"] = "Viagem"

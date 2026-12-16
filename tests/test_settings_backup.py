@@ -7,11 +7,12 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from .support import local_client
 
 from freemywallet.api.routes import get_today
 from freemywallet.config import DataPaths
 from freemywallet.main import create_app
+
+from .support import local_client
 
 TODAY = date(2026, 12, 15)
 
@@ -53,8 +54,15 @@ def create(client, name: str = "Meu plano") -> dict:
 
 
 def purchase(card_id: str, amount: int = 90_000, count: int = 3) -> dict:
-    return {"type": "new_card_purchase", "date": "2026-12-14", "month": "2026-12", "amount": amount,
-            "debt_id": card_id, "installments_count": count, "first_month": "2027-01"}
+    return {
+        "type": "new_card_purchase",
+        "date": "2026-12-14",
+        "month": "2026-12",
+        "amount": amount,
+        "debt_id": card_id,
+        "installments_count": count,
+        "first_month": "2027-01",
+    }
 
 
 # ---------------------------------------------------------------- purchase impact
@@ -108,8 +116,13 @@ def test_settings_save_a_new_version_and_keep_the_baseline(client):
 def test_settings_are_validated(client):
     create(client)
     good = {"currency": "BRL", "locale": "pt-BR", "red_delay_months": 1, "pace_tolerance_pct": 0}
-    for bad in ({"currency": "R$"}, {"locale": "portuguese"}, {"red_delay_months": -1},
-                {"pace_tolerance_pct": 101}, {"pace_tolerance_pct": 1.5}):
+    for bad in (
+        {"currency": "R$"},
+        {"locale": "portuguese"},
+        {"red_delay_months": -1},
+        {"pace_tolerance_pct": 101},
+        {"pace_tolerance_pct": 1.5},
+    ):
         assert client.put("/api/settings", json=good | bad).status_code == 422, bad
 
 
@@ -119,7 +132,9 @@ def test_thresholds_change_the_status(client):
     client.post("/api/transactions", json=purchase(card, 240_000, 6))  # 40k a month: late, no deficit
     status = client.get("/api/analysis").json()["status"]
     assert status == {"level": "red", "reasons": ["late"]}, status
-    client.put("/api/settings", json={"currency": "BRL", "locale": "pt-BR", "red_delay_months": 3, "pace_tolerance_pct": 0})
+    client.put(
+        "/api/settings", json={"currency": "BRL", "locale": "pt-BR", "red_delay_months": 3, "pace_tolerance_pct": 0}
+    )
     assert client.get("/api/analysis").json()["status"]["level"] == "yellow"
 
 
@@ -130,8 +145,17 @@ def fill(client) -> None:
     info = create(client)
     client.post("/api/plans", json={"plan": new_plan("Segundo")})
     client.post(f"/api/plans/{info['id']}/activate")
-    client.post("/api/transactions", json={"type": "allowance_expense", "date": "2026-12-10", "month": "2026-12",
-                                           "amount": 4_500, "category": "Alimentação", "note": "Feira"})
+    client.post(
+        "/api/transactions",
+        json={
+            "type": "allowance_expense",
+            "date": "2026-12-10",
+            "month": "2026-12",
+            "amount": 4_500,
+            "category": "Alimentação",
+            "note": "Feira",
+        },
+    )
     client.post("/api/checkins/import", json={"response": "Tudo certo."})
     client.post("/api/goals", json={"name": "Viagem", "amount": 500_000})
 
@@ -144,8 +168,10 @@ def test_export_then_import_restores_everything(app_and_client):
     assert response.headers["content-disposition"].startswith('attachment; filename="freemywallet-backup-')
     backup = response.json()
     assert backup["format"] == "freemywallet-backup" and len(backup["plans"]) == 2
-    before = {path: client.get(path).json() for path in ("/api/plan", "/api/analysis", "/api/transactions",
-                                                          "/api/checkins", "/api/goals", "/api/plans")}
+    before = {
+        path: client.get(path).json()
+        for path in ("/api/plan", "/api/analysis", "/api/transactions", "/api/checkins", "/api/goals", "/api/plans")
+    }
 
     client.delete(f"/api/plans/{before['/api/plan']['id']}")  # change things after the export
     result = client.post("/api/backup", json=backup)

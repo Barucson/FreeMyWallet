@@ -23,7 +23,12 @@ def client(tmp_path):
 
 @pytest.mark.parametrize(
     ("host", "expected"),
-    [("127.0.0.1:8000", "127.0.0.1"), ("LOCALHOST", "localhost"), ("[::1]:8000", "::1"), ("evil.example", "evil.example")],
+    [
+        ("127.0.0.1:8000", "127.0.0.1"),
+        ("LOCALHOST", "localhost"),
+        ("[::1]:8000", "::1"),
+        ("evil.example", "evil.example"),
+    ],
 )
 def test_hostname(host, expected):
     assert hostname(host) == expected
@@ -96,8 +101,10 @@ def test_oversized_and_unsized_bodies_are_refused(tmp_path):
         def chunks():
             yield b"{}"
 
-        assert small.post("/api/plans/preview", content=chunks(),
-                          headers={"Content-Type": "application/json"}).status_code == 411
+        assert (
+            small.post("/api/plans/preview", content=chunks(), headers={"Content-Type": "application/json"}).status_code
+            == 411
+        )
 
 
 # ---------------------------------------------------------------- response headers

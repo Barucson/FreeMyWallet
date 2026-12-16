@@ -127,100 +127,175 @@ def build_report(
     monthly = []
     for month in months:
         row, planned = rows.get(month), baseline.months.get(month)
-        monthly.append({
-            "month": month,
-            "kind": row.kind if row else "",
-            "installments_planned": planned.installments if planned else 0,
-            "installments_paid": row.paid_due if row else 0,
-            "lump_sum_planned": planned.lump_sum if planned else 0,
-            "lump_sum_paid": sum(row.lump_sum.values()) if row else 0,
-            "prepaid": sum(row.prepaid.values()) if row else 0,
-            "remaining_baseline": baseline.remaining_at(month),
-            "remaining": row.remaining_total if row else 0,
-            "deficit": row.deficit if row else 0,
-        })
+        monthly.append(
+            {
+                "month": month,
+                "kind": row.kind if row else "",
+                "installments_planned": planned.installments if planned else 0,
+                "installments_paid": row.paid_due if row else 0,
+                "lump_sum_planned": planned.lump_sum if planned else 0,
+                "lump_sum_paid": sum(row.lump_sum.values()) if row else 0,
+                "prepaid": sum(row.prepaid.values()) if row else 0,
+                "remaining_baseline": baseline.remaining_at(month),
+                "remaining": row.remaining_total if row else 0,
+                "deficit": row.deficit if row else 0,
+            }
+        )
 
     status_label = texts.get("status", {}).get(status.level, status.level)
     reasons = [texts.get("reasons", {}).get(r, r) for r in status.reasons]
     delay = comparison.delay_months
 
     out: list[str] = [HEADER, ""]
-    out.append(f"Generated: {generated_at.isoformat(timespec='minutes')} · Plan: {plan.name} (version {version}) · "
-               f"Currency: {plan.currency}")
-    out += ["", "## Instructions for the AI", "", texts["report"]["instructions"].strip(), "",
-            f"```json\n{json.dumps(SCHEMA_EXAMPLE, ensure_ascii=False, indent=2)}\n```", ""]
+    out.append(
+        f"Generated: {generated_at.isoformat(timespec='minutes')} · Plan: {plan.name} (version {version}) · "
+        f"Currency: {plan.currency}"
+    )
+    out += [
+        "",
+        "## Instructions for the AI",
+        "",
+        texts["report"]["instructions"].strip(),
+        "",
+        f"```json\n{json.dumps(SCHEMA_EXAMPLE, ensure_ascii=False, indent=2)}\n```",
+        "",
+    ]
     out.append(texts["report"]["tag_reminder"].replace("{tag}", f"```json {BLOCK_TAG}"))
 
     out += ["", "## Summary", ""]
-    out.append(_table(["Item", "Value"], [
-        ["Status", f"{status.level} ({status_label})" + (f": {'; '.join(reasons)}" if reasons else "")],
-        ["Projected payoff", projection.payoff_month or "not within 30 years at this pace"],
-        ["Baseline payoff", baseline.payoff_month or "—"],
-        ["Months late (+) / ahead (−)", "—" if delay is None else str(delay)],
-        ["Debt left now", m(situation.remaining_total)],
-        ["Debt the baseline expected at the end of this month", m(comparison.remaining_baseline)],
-        ["Account balance (from entries)", m(situation.balance)],
-        ["Monthly income", m(plan.monthly_income)],
-        ["Fixed bills (month)", m(plan.fixed_total)],
-        ["Allowance (month)", m(plan.allowance)],
-        ["Left for debts each month", m(plan.available)],
-        ["Months with a deficit", ", ".join(projection.deficit_months[:12]) or "none"],
-    ]))
+    out.append(
+        _table(
+            ["Item", "Value"],
+            [
+                ["Status", f"{status.level} ({status_label})" + (f": {'; '.join(reasons)}" if reasons else "")],
+                ["Projected payoff", projection.payoff_month or "not within 30 years at this pace"],
+                ["Baseline payoff", baseline.payoff_month or "—"],
+                ["Months late (+) / ahead (−)", "—" if delay is None else str(delay)],
+                ["Debt left now", m(situation.remaining_total)],
+                ["Debt the baseline expected at the end of this month", m(comparison.remaining_baseline)],
+                ["Account balance (from entries)", m(situation.balance)],
+                ["Monthly income", m(plan.monthly_income)],
+                ["Fixed bills (month)", m(plan.fixed_total)],
+                ["Allowance (month)", m(plan.allowance)],
+                ["Left for debts each month", m(plan.available)],
+                ["Months with a deficit", ", ".join(projection.deficit_months[:12]) or "none"],
+            ],
+        )
+    )
     out += ["", "Debts, in priority order (installments of the month are always paid first):", ""]
-    out.append(_table(["#", "Debt", "Kind", "Plan total", "Left now", "Payoff (baseline)", "Payoff (projected)"], [
-        [str(i + 1), names[debt_id], plan.debt_by_id(debt_id).kind, m(plan.debt_by_id(debt_id).original_total),
-         m(situation.remaining_by_debt.get(debt_id, 0)), baseline.debt_payoff.get(debt_id) or "—",
-         projection.debt_payoff.get(debt_id) or "—"]
-        for i, debt_id in enumerate(plan.priority_order())
-    ]))
+    out.append(
+        _table(
+            ["#", "Debt", "Kind", "Plan total", "Left now", "Payoff (baseline)", "Payoff (projected)"],
+            [
+                [
+                    str(i + 1),
+                    names[debt_id],
+                    plan.debt_by_id(debt_id).kind,
+                    m(plan.debt_by_id(debt_id).original_total),
+                    m(situation.remaining_by_debt.get(debt_id, 0)),
+                    baseline.debt_payoff.get(debt_id) or "—",
+                    projection.debt_payoff.get(debt_id) or "—",
+                ]
+                for i, debt_id in enumerate(plan.priority_order())
+            ],
+        )
+    )
     out += ["", "Fixed bills: " + (", ".join(f"{f.name} {m(f.amount)}" for f in plan.fixed_expenses) or "none")]
 
     out += ["", "## Current cycle", ""]
-    out.append(f"From payday {cycle.start.isoformat()} to {cycle.end.isoformat()} (exclusive), "
-               f"day {cycle.days_elapsed} of {cycle.days_total}.")
+    out.append(
+        f"From payday {cycle.start.isoformat()} to {cycle.end.isoformat()} (exclusive), "
+        f"day {cycle.days_elapsed} of {cycle.days_total}."
+    )
     out += [""]
-    out.append(_table(["Item", "Value"], [
-        ["Allowance", m(cycle.allowance)],
-        ["Spent", m(cycle.spent)],
-        ["Expected by today (even pace)", m(cycle.expected_spent)],
-        ["Left", m(cycle.remaining)],
-        ["Per day until payday", m(cycle.per_day)],
-        ["Above pace", "yes" if cycle.over_pace else "no"],
-    ]))
+    out.append(
+        _table(
+            ["Item", "Value"],
+            [
+                ["Allowance", m(cycle.allowance)],
+                ["Spent", m(cycle.spent)],
+                ["Expected by today (even pace)", m(cycle.expected_spent)],
+                ["Left", m(cycle.remaining)],
+                ["Per day until payday", m(cycle.per_day)],
+                ["Above pace", "yes" if cycle.over_pace else "no"],
+            ],
+        )
+    )
     out += [""]
-    out.append(_table(["Category", "Limit", "Spent"], [
-        [c.name, m(c.limit) if c.limit is not None else "no limit", m(c.spent)] for c in cycle.categories
-    ]))
+    out.append(
+        _table(
+            ["Category", "Limit", "Spent"],
+            [[c.name, m(c.limit) if c.limit is not None else "no limit", m(c.spent)] for c in cycle.categories],
+        )
+    )
 
     out += ["", "## Plan vs actual (monthly)", ""]
-    out.append("Kind: actual = past month (only what was registered), current = this month "
-               "(registered + projected), projected = future.")
+    out.append(
+        "Kind: actual = past month (only what was registered), current = this month "
+        "(registered + projected), projected = future."
+    )
     out += [""]
-    out.append(_table(
-        ["Month", "Kind", "Installments (plan)", "Installments (paid)", "Lump sum (plan)", "Lump sum (real)",
-         "Prepaid", "Left (baseline)", "Left (real/projected)"],
-        [[r["month"], r["kind"], m(r["installments_planned"]), m(r["installments_paid"]), m(r["lump_sum_planned"]),
-          m(r["lump_sum_paid"]), m(r["prepaid"]), m(r["remaining_baseline"]), m(r["remaining"])
-          + (f" (deficit {m(r['deficit'])})" if r["deficit"] else "")]
-         for r in monthly],
-    ))
+    out.append(
+        _table(
+            [
+                "Month",
+                "Kind",
+                "Installments (plan)",
+                "Installments (paid)",
+                "Lump sum (plan)",
+                "Lump sum (real)",
+                "Prepaid",
+                "Left (baseline)",
+                "Left (real/projected)",
+            ],
+            [
+                [
+                    r["month"],
+                    r["kind"],
+                    m(r["installments_planned"]),
+                    m(r["installments_paid"]),
+                    m(r["lump_sum_planned"]),
+                    m(r["lump_sum_paid"]),
+                    m(r["prepaid"]),
+                    m(r["remaining_baseline"]),
+                    m(r["remaining"]) + (f" (deficit {m(r['deficit'])})" if r["deficit"] else ""),
+                ]
+                for r in monthly
+            ],
+        )
+    )
 
     out += ["", "## Transactions since last check-in", ""]
     out.append(f"Last check-in: {last_checkin_at}." if last_checkin_at else "First check-in: all entries.")
     out += [""]
     if recent:
-        out.append(_table(["Date", "Month", "Type", "Amount", "Details", "Note"], [
-            [t.date.isoformat(), t.month, t.type, m(t.amount), _details(t, plan), t.note] for t in recent
-        ]))
+        out.append(
+            _table(
+                ["Date", "Month", "Type", "Amount", "Details", "Note"],
+                [[t.date.isoformat(), t.month, t.type, m(t.amount), _details(t, plan), t.note] for t in recent],
+            )
+        )
     else:
         out.append("None.")
 
     out += ["", "## New card purchases", ""]
     if purchases:
-        out.append(_table(["Date", "Card", "Total", "Installments", "First month", "Note"], [
-            [t.date.isoformat(), names.get(t.debt_id or "", t.debt_id or ""), m(t.amount),
-             str(t.installments_count), t.first_month or "", t.note] for t in purchases
-        ]))
+        out.append(
+            _table(
+                ["Date", "Card", "Total", "Installments", "First month", "Note"],
+                [
+                    [
+                        t.date.isoformat(),
+                        names.get(t.debt_id or "", t.debt_id or ""),
+                        m(t.amount),
+                        str(t.installments_count),
+                        t.first_month or "",
+                        t.note,
+                    ]
+                    for t in purchases
+                ],
+            )
+        )
     else:
         out.append("None.")
 

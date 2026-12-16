@@ -15,9 +15,9 @@ import re
 import sqlite3
 import unicodedata
 import uuid
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
-from collections.abc import Callable
 from typing import Any, TypeVar
 
 from . import feedback as fb
@@ -40,7 +40,6 @@ from .engine.errors import InputError
 from .engine.models import TX_NEW_CARD_PURCHASE, Category, Plan
 from .engine.months import add_months, month_of, months_between
 from .report import build_report
-
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -131,10 +130,18 @@ def create_plan(
     txs = [transaction_from_dict(t) for t in transactions or []]
     if opening_balance:
         # What is in the account right now, as a signed adjustment dated today.
-        txs.insert(0, transaction_from_dict({
-            "type": "balance_adjustment", "date": today.isoformat(), "month": month_of(today),
-            "amount": opening_balance, "note": "",
-        }))
+        txs.insert(
+            0,
+            transaction_from_dict(
+                {
+                    "type": "balance_adjustment",
+                    "date": today.isoformat(),
+                    "month": month_of(today),
+                    "amount": opening_balance,
+                    "note": "",
+                }
+            ),
+        )
     for tx in txs:
         errors = validate_transaction(tx, plan)
         if errors:
@@ -154,9 +161,7 @@ def load_demo(conn: sqlite3.Connection, language: str, today: date) -> int:
     previous demo so the button can be pressed twice safely."""
     repository.delete_demo_plans(conn)
     data = demo_plan_dict(language, month_of(today))
-    return create_plan(
-        conn, data, today, source="demo", is_demo=True, transactions=demo_transactions(data, today)
-    )
+    return create_plan(conn, data, today, source="demo", is_demo=True, transactions=demo_transactions(data, today))
 
 
 @_atomic
@@ -227,15 +232,17 @@ def analysis_dict(current: ActivePlan, today: date) -> dict:
     for debt in plan.debts:
         total = debt.original_total + added.get(debt.id, 0)
         remaining = situation.remaining_by_debt.get(debt.id, 0)
-        debts.append({
-            "id": debt.id,
-            "name": debt.name,
-            "kind": debt.kind,
-            "total": total,
-            "remaining": remaining,
-            "payoff_month": result.projection.debt_payoff.get(debt.id),
-            "baseline_payoff": current.version["baseline"].debt_payoff.get(debt.id),
-        })
+        debts.append(
+            {
+                "id": debt.id,
+                "name": debt.name,
+                "kind": debt.kind,
+                "total": total,
+                "remaining": remaining,
+                "payoff_month": result.projection.debt_payoff.get(debt.id),
+                "baseline_payoff": current.version["baseline"].debt_payoff.get(debt.id),
+            }
+        )
 
     current_row = next((r for r in result.projection.rows if r.month == result.projection.current_month), None)
     return {
@@ -343,7 +350,12 @@ def update_plan(
     plan, txs = _edited(current, data, category_renames)
     baseline = create_baseline(plan, txs, today) if reset_baseline else current.version["baseline"]
     repository.add_version(
-        conn, current.id, plan, baseline, source="edit", note=note,
+        conn,
+        current.id,
+        plan,
+        baseline,
+        source="edit",
+        note=note,
         category_renames={k: v for k, v in (category_renames or {}).items() if k != v},
     )
 
@@ -425,19 +437,23 @@ def timeline_dict(current: ActivePlan, today: date) -> dict:
     while month <= last and len(months) < TIMELINE_MAX_MONTHS:
         row = rows.get(month)
         planned = baseline.months.get(month)
-        months.append({
-            "month": month,
-            "kind": row.kind if row else ("actual" if month < projection.current_month else "projected"),
-            # The baseline only exists from the month it was created on.
-            "baseline_remaining": baseline.remaining_at(month) if baseline.months and month >= min(baseline.months) else None,
-            "baseline_paid": (planned.installments + planned.lump_sum + planned.prepaid) if planned else 0,
-            "remaining": row.remaining_total if row else 0,
-            "remaining_by_debt": row.remaining_by_debt if row else {},
-            "paid_by_debt": row.paid_by_debt if row else {},
-            "paid": sum(row.paid_by_debt.values()) if row else 0,
-            "deficit": row.deficit if row else 0,
-            "leftover": row.leftover if row else 0,
-        })
+        months.append(
+            {
+                "month": month,
+                "kind": row.kind if row else ("actual" if month < projection.current_month else "projected"),
+                # The baseline only exists from the month it was created on.
+                "baseline_remaining": baseline.remaining_at(month)
+                if baseline.months and month >= min(baseline.months)
+                else None,
+                "baseline_paid": (planned.installments + planned.lump_sum + planned.prepaid) if planned else 0,
+                "remaining": row.remaining_total if row else 0,
+                "remaining_by_debt": row.remaining_by_debt if row else {},
+                "paid_by_debt": row.paid_by_debt if row else {},
+                "paid": sum(row.paid_by_debt.values()) if row else 0,
+                "deficit": row.deficit if row else 0,
+                "leftover": row.leftover if row else 0,
+            }
+        )
         month = add_months(month, 1)
 
     return {
@@ -565,10 +581,7 @@ def _checkin_out(checkin: dict, review: dict, *, full: bool) -> dict:
 
 
 def list_checkins(conn: sqlite3.Connection, current: ActivePlan) -> list[dict]:
-    return [
-        _checkin_out(c, _review(c, current.plan), full=False)
-        for c in repository.list_checkins(conn, current.id)
-    ]
+    return [_checkin_out(c, _review(c, current.plan), full=False) for c in repository.list_checkins(conn, current.id)]
 
 
 def checkin_detail(conn: sqlite3.Connection, current: ActivePlan, checkin_id: int) -> dict:
@@ -576,7 +589,9 @@ def checkin_detail(conn: sqlite3.Connection, current: ActivePlan, checkin_id: in
     return _checkin_out(checkin, _review(checkin, current.plan), full=True)
 
 
-def _chosen(conn: sqlite3.Connection, current: ActivePlan, checkin_id: int, keys: list[str]) -> tuple[dict, list, dict, bool]:
+def _chosen(
+    conn: sqlite3.Connection, current: ActivePlan, checkin_id: int, keys: list[str]
+) -> tuple[dict, list, dict, bool]:
     checkin = repository.get_checkin(conn, current.id, checkin_id)
     review = _review(checkin, current.plan)
     if review["state"] != "ready":
@@ -596,9 +611,7 @@ def preview_checkin(
 
 
 @_atomic
-def apply_checkin(
-    conn: sqlite3.Connection, current: ActivePlan, checkin_id: int, keys: list[str], today: date
-) -> str:
+def apply_checkin(conn: sqlite3.Connection, current: ActivePlan, checkin_id: int, keys: list[str], today: date) -> str:
     """Apply the chosen changes as a new plan version. Returns the result:
     ``applied`` (all of them) or ``partial``."""
     checkin, changes, data, reset = _chosen(conn, current, checkin_id, keys)

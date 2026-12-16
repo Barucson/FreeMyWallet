@@ -4,12 +4,13 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from .support import local_client
 
 from freemywallet.api.routes import get_today
 from freemywallet.config import DataPaths
 from freemywallet.demo import demo_plan_dict, demo_transactions
 from freemywallet.main import create_app
+
+from .support import local_client
 
 TODAY = date(2026, 12, 15)  # payday (5th business day) of 2026-12 is the 7th
 
@@ -126,8 +127,13 @@ def test_demo_load_and_delete(client):
 
 def test_transactions_crud_and_validation(client):
     client.post("/api/plans", json={"plan": wizard_plan()})
-    expense = {"type": "allowance_expense", "date": "2026-12-15", "month": "2026-12",
-               "amount": 2_500, "category": "Alimentação"}
+    expense = {
+        "type": "allowance_expense",
+        "date": "2026-12-15",
+        "month": "2026-12",
+        "amount": 2_500,
+        "category": "Alimentação",
+    }
     created = client.post("/api/transactions", json=expense)
     assert created.status_code == 201
     tx_id = created.json()["id"]
