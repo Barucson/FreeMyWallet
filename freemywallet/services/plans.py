@@ -9,15 +9,18 @@ import unicodedata
 import uuid
 from datetime import date
 
+from .. import plan_import
 from ..db import repository
 from ..demo import demo_plan_dict, demo_transactions
 from ..engine import create_baseline, plan_from_dict, plan_to_dict, project, transaction_from_dict, validate_transaction
 from ..engine.errors import InputError
 from ..engine.models import Plan
 from ..engine.months import month_of
-from .common import transactional
+from .common import locale_texts, transactional
 
 log = logging.getLogger(__name__)
+
+MAX_IMPORT_CHARS = 200_000
 
 
 def _slug(name: str) -> str:
@@ -25,12 +28,16 @@ def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:24] or "item"
 
 
+def _new_id(name: str) -> str:
+    return f"{_slug(name)}-{uuid.uuid4().hex[:6]}"
+
+
 def _assign_ids(items: list[dict]) -> None:
     """Give every debt / fixed expense a stable id. Ids never change after
     creation, so renaming an item keeps its history."""
     for item in items:
         if not item.get("id"):
-            item["id"] = f"{_slug(str(item.get('name', '')))}-{uuid.uuid4().hex[:6]}"
+            item["id"] = _new_id(str(item.get("name", "")))
 
 
 def prepare_plan(data: dict) -> Plan:
@@ -57,6 +64,28 @@ def preview(data: dict, today: date) -> dict:
             for r in projection.rows
             if projection.payoff_month is None or r.month <= projection.payoff_month
         ][:120],
+    }
+
+
+def import_prompt(language: str, today: date) -> str:
+    """Instructions for an AI to write a plan from the user's documents."""
+    return plan_import.build_prompt(locale_texts(language), today)
+
+
+def read_import(text: str, language: str, today: date) -> dict:
+    """Read a plan written by an AI and preview it; nothing is saved."""
+    if len(text or "") > MAX_IMPORT_CHARS:
+        raise InputError("response_too_long", maximum=MAX_IMPORT_CHARS)
+    texts = locale_texts(language)
+    defaults = list(texts["wizard"]["default_categories"].values())
+    data = plan_import.extract(text)
+    result = plan_import.to_plan(data, today, language=language, default_categories=defaults, new_id=_new_id)
+    shown = preview(result["plan"], today)
+    log.info("Plan read from an AI answer (%d debts)", len(result["plan"]["debts"]))
+    return shown | {
+        "opening_balance": result["opening_balance"],
+        "notes": result["notes"],
+        "ignored": result["ignored"],
     }
 
 

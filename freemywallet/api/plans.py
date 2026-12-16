@@ -37,6 +37,26 @@ class DemoIn(BaseModel):
     language: str = "pt-BR"
 
 
+class ImportIn(BaseModel):
+    response: str
+    language: str = "pt-BR"
+
+
+@router.get("/plans/import/prompt")
+def import_prompt(language: str = "pt-BR", today: date = Depends(get_today)) -> dict:
+    return {"prompt": plans_service.import_prompt(language, today)}
+
+
+@router.post("/plans/import/read")
+def read_import(body: ImportIn, today: date = Depends(get_today)) -> dict:
+    """Read a plan an AI wrote and preview it. Nothing is saved: the UI then
+    creates the plan with ``POST /api/plans`` once the user confirms."""
+    try:
+        return plans_service.read_import(body.response, body.language, today)
+    except ValueError as error:
+        raise bad_request(error) from None
+
+
 @router.post("/plans/preview")
 def preview_plan(plan: dict[str, Any] = Body(...), today: date = Depends(get_today)) -> dict:
     try:

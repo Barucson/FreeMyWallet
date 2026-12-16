@@ -33,7 +33,8 @@
     "new_entry": "New entry",
     "setup": "New plan",
     "plan-edit": "Edit plan",
-    "local": "Your data stays on this computer."
+    "local": "Your data stays on this computer.",
+    "import": "Import with AI"
   },
   "demo": {
     "banner": "You are looking at demo data. It is not real.",
@@ -101,7 +102,12 @@
       "several_active_plans": "The backup has more than one active plan.",
       "no_such_plan": "“{field}” points to a plan that is not in the backup.",
       "plans_without_version": "Some plans in the backup have no version: {value}.",
-      "backup_inconsistent": "The backup has inconsistent data and was not imported."
+      "backup_inconsistent": "The backup has inconsistent data and was not imported.",
+      "plan_json_missing": "No JSON found in the answer. Check that the AI ended with the ```json freemywallet-plan block.",
+      "plan_json_several": "The answer has more than one JSON block. Ask the AI for a single block, or paste only the right one.",
+      "plan_json_invalid": "The JSON has a format error (line {line}, column {column}). Ask the AI to fix it.",
+      "plan_json_version": "Unsupported format version: {value}.",
+      "month_before_start": "{field}: the plan starts in {month}; remove the months already past."
     },
     "host_not_allowed": "Address not allowed. Open the app at http://127.0.0.1.",
     "cross_origin": "Request refused: it did not come from the FreeMyWallet page.",
@@ -129,7 +135,9 @@
     "sample_debt_1": "Credit card",
     "sample_debt_2": "Loan",
     "sample_debt_3": "Store card",
-    "sample_today": "$33 a day · 23 days to payday"
+    "sample_today": "$33 a day · 23 days to payday",
+    "import": "Build it with AI from my statements",
+    "import_hint": "Send statements, bills or screenshots to an AI and paste back the JSON it returns."
   },
   "wizard": {
     "progress": "Setup steps",
@@ -461,7 +469,8 @@
     "drag_hint": "Drag or use the arrows to reorder.",
     "flow_title": "The month's money",
     "fixed_n": "Bills ({n})",
-    "sections_nav": "Plan sections"
+    "sections_nav": "Plan sections",
+    "import": "Import with AI"
   },
   "timeline": {
     "title": "Timeline",
@@ -707,5 +716,46 @@
     "dark": "Dark",
     "toggle": "Theme: {theme}. Click to switch.",
     "now": "Theme: {theme}"
+  },
+  "plan_import": {
+    "instructions": "You are going to help me set up a plan to get out of debt in FreeMyWallet, the app I use to follow that plan. Along with this message I am sending my situation: bank statements, card bills, screenshots, PDFs or my own words.\n\nRead everything and answer with exactly one code block in the format below. The app reads only that block; outside it, write little: a short summary of what you understood and any questions.\n\nRules:\n- Every money value is a whole number in cents ($1,234.56 = 123456). Never use a decimal point or comma.\n- The plan starts in {month}. Months in the format YYYY-MM. Include only installments from {month} on; what is already paid stays out.\n- \"monthly_income\": the monthly take-home pay (what lands in the account).\n- \"payday\": when the pay arrives. \"fixed_day\" = on a fixed day of the month (\"day\" 1 to 31); \"business_day\" = on the Nth business day (\"day\" 1 to 23).\n- \"opening_balance\": the account balance today (negative if overdrawn). If you do not know it, use 0 and say so in \"notes\".\n- \"fixed_expenses\": bills that repeat every month and are not on the card (rent, utilities, internet, phone, school...).\n- \"allowance\": how much I can spend each month day to day (groceries, transport, fun...). If I do not say, estimate it from recent spending and explain in \"notes\".\n- \"categories\": parts of the allowance, with an optional monthly limit (null = no limit). The list may be empty: the app then uses default categories.\n- \"debts\": each debt, with a unique name.\n  - \"installments\": anything with an amount per month (card bills, installment plans, loans with a schedule). In \"installments\", {\"YYYY-MM\": cents}, adding up everything due in that month.\n  - \"lump_sum\": an amount with no dates (a family loan, an overdraft or revolving balance to clear). In \"amount\", the total still to pay.\n  - No interest: use the amounts that will actually be paid.\n- \"priority\": debt names in the order extra money should go. Each month's installments are always paid first. When in doubt, start with the highest interest (overdraft, revolving credit).\n- \"notes\": what you assumed, estimated or could not find, in short sentences in English. Do not make up numbers: if something important is missing, say so here.\n- \"currency\": a 3-letter code (USD, BRL...).\n- Names (plan, bills, categories, debts) in English.",
+    "tag_reminder": "Reminder: the first line of the block must be exactly {tag}, so the app can find it.",
+    "overline": "Set up with AI",
+    "title": "Import my plan",
+    "lead": "No step-by-step forms: an AI reads your statements, bills or screenshots and returns the plan as JSON. You check everything before it is created.",
+    "manual": "Fill in by hand",
+    "step1_title": "Copy the instructions for the AI",
+    "step1_text": "They tell the AI the format the app expects. Paste them into a new chat and send your situation along.",
+    "tip_attach": "Attach bank statements, card bills, screenshots of your banking app, loan PDFs, or describe it all in text.",
+    "tip_any_ai": "Works with ChatGPT, Claude, Gemini or any chat AI that takes files or images.",
+    "tip_review": "Nothing is created without your OK: the app shows what it read and the payoff date first.",
+    "copy": "Copy instructions",
+    "copy_again": "Copy again",
+    "copied_title": "Instructions copied",
+    "copied": "Paste them into the AI with your documents and bring the answer to step 2.",
+    "copy_failed": "Could not copy automatically. Select the text below and copy it.",
+    "show_prompt": "Show the instructions",
+    "privacy": "Your documents go only to the AI you choose; the app sends nothing to the internet.",
+    "step2_title": "Paste the AI's answer",
+    "step2_text": "Paste the whole answer (or just the JSON). The app looks for the ```json freemywallet-plan block.",
+    "answer_label": "AI answer",
+    "answer_placeholder": "Paste the AI's answer here...",
+    "read": "Read answer",
+    "file": "Open a .json file",
+    "step3_title": "Check and create",
+    "never": "not paid off at this pace",
+    "total_debt": "{total} of debt in total",
+    "notes_title": "What the AI assumed or could not find",
+    "ignored": "Ignored fields: {fields}",
+    "opening": "Account balance today: {amount}",
+    "payday_fixed_day": "paid on day {day}",
+    "payday_business_day": "paid on business day {day}",
+    "categories": "Allowance categories",
+    "debts_in_order": "Debts, in priority order",
+    "lump_sum": "Single amount",
+    "installments_range": "{n} installments, {first} to {last}",
+    "paid_off": "paid off in {month}",
+    "adjust": "Fine-tune in the wizard",
+    "wizard_link": "Rather have an AI build the plan from your statements? Import with AI"
   }
 }

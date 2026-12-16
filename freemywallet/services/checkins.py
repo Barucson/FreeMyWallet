@@ -2,32 +2,28 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
 from .. import feedback as fb
-from ..config import LOCALES_DIR
 from ..db import repository
 from ..engine import create_baseline, plan_to_dict
 from ..engine.errors import InputError
 from ..engine.models import Plan
 from ..report import build_report
-from .common import ActivePlan, transactional
+from .common import ActivePlan, locale_texts, transactional
 from .editing import edited, simulate_edit
 
 log = logging.getLogger(__name__)
 
-REPORT_LANGUAGES = ("pt-BR", "en")
 MAX_RESPONSE_CHARS = 200_000
 FINISHED = ("applied", "partial", "rejected")
 
 
 def _texts(language: str) -> dict:
-    lang = language if language in REPORT_LANGUAGES else "en"
-    return json.loads((LOCALES_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+    return locale_texts(language)
 
 
 def _save_report(folder: Path, now: datetime, text: str) -> Path:

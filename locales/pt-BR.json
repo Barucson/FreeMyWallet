@@ -33,7 +33,8 @@
     "new_entry": "Novo lançamento",
     "setup": "Novo plano",
     "plan-edit": "Editar plano",
-    "local": "Seus dados ficam só neste computador."
+    "local": "Seus dados ficam só neste computador.",
+    "import": "Importar com IA"
   },
   "demo": {
     "banner": "Você está vendo dados de demonstração, que não são reais.",
@@ -101,7 +102,12 @@
       "several_active_plans": "O backup tem mais de um plano ativo.",
       "no_such_plan": "O campo “{field}” aponta para um plano que não está no backup.",
       "plans_without_version": "Há planos sem nenhuma versão no backup: {value}.",
-      "backup_inconsistent": "O backup tem dados inconsistentes e não foi importado."
+      "backup_inconsistent": "O backup tem dados inconsistentes e não foi importado.",
+      "plan_json_missing": "Não achei um JSON na resposta. Confira se a IA terminou com o bloco ```json freemywallet-plan.",
+      "plan_json_several": "A resposta tem mais de um bloco JSON. Peça à IA um único bloco, ou cole só o certo.",
+      "plan_json_invalid": "O JSON está com erro de formato (linha {line}, coluna {column}). Peça à IA para corrigir.",
+      "plan_json_version": "Versão do formato não suportada: {value}.",
+      "month_before_start": "{field}: o plano começa em {month}; tire os meses que já passaram."
     },
     "host_not_allowed": "Endereço não permitido. Abra o app em http://127.0.0.1.",
     "cross_origin": "Pedido recusado: ele não veio da página do FreeMyWallet.",
@@ -129,7 +135,9 @@
     "sample_debt_1": "Cartão",
     "sample_debt_2": "Empréstimo",
     "sample_debt_3": "Loja",
-    "sample_today": "R$ 33 por dia · 23 dias até o salário"
+    "sample_today": "R$ 33 por dia · 23 dias até o salário",
+    "import": "Montar com IA a partir dos meus extratos",
+    "import_hint": "Mande extratos, faturas ou prints para a IA e cole o JSON que ela devolver."
   },
   "wizard": {
     "progress": "Etapas da configuração",
@@ -461,7 +469,8 @@
     "drag_hint": "Arraste ou use as setas para reordenar.",
     "flow_title": "O dinheiro do mês",
     "fixed_n": "Contas fixas ({n})",
-    "sections_nav": "Seções do plano"
+    "sections_nav": "Seções do plano",
+    "import": "Importar com IA"
   },
   "timeline": {
     "title": "Evolução",
@@ -707,5 +716,46 @@
     "dark": "Escuro",
     "toggle": "Tema: {theme}. Clique para trocar.",
     "now": "Tema: {theme}"
+  },
+  "plan_import": {
+    "instructions": "Você vai me ajudar a montar um plano para sair das dívidas no FreeMyWallet, o app que eu uso para acompanhar esse plano. Junto com esta mensagem eu mando a minha situação: extratos, faturas, prints, PDFs ou um texto meu.\n\nLeia tudo e responda com exatamente um bloco de código no formato abaixo. O app lê só esse bloco; fora dele, escreva pouco: um resumo curto do que você entendeu e as dúvidas, se houver.\n\nRegras:\n- Todo valor em dinheiro é um número inteiro em centavos (R$ 1.234,56 = 123456). Nunca use vírgula nem ponto decimal.\n- O plano começa em {month}. Meses no formato AAAA-MM. Só inclua parcelas de {month} em diante; o que já foi pago fica de fora.\n- \"monthly_income\": a renda líquida mensal (o que cai na conta, já com os descontos).\n- \"payday\": quando o salário cai. \"fixed_day\" = num dia fixo do mês (\"day\" de 1 a 31); \"business_day\" = no N-ésimo dia útil (\"day\" de 1 a 23).\n- \"opening_balance\": o saldo em conta hoje (negativo se estiver no cheque especial). Se não souber, use 0 e avise em \"notes\".\n- \"fixed_expenses\": contas que se repetem todo mês e não passam no cartão (aluguel, condomínio, internet, celular, escola...).\n- \"allowance\": quanto posso gastar por mês no dia a dia (mercado, transporte, lazer...). Se eu não disser, estime pelos gastos recentes e explique em \"notes\".\n- \"categories\": divisões da cota, com limite mensal opcional (null = sem limite). Pode deixar a lista vazia: o app usa categorias padrão.\n- \"debts\": cada dívida, com nome único.\n  - \"installments\": o que tem valor por mês (fatura do cartão, parcelamentos, financiamentos, acordos). Em \"installments\", {\"AAAA-MM\": centavos}, somando tudo o que vence naquele mês.\n  - \"lump_sum\": um valor sem datas (empréstimo de família, cheque especial ou rotativo a quitar). Em \"amount\", o total que falta pagar.\n  - Sem juros: use os valores que de fato serão pagos.\n- \"priority\": nomes das dívidas na ordem em que o dinheiro que sobrar deve ir. As parcelas do mês são sempre pagas primeiro. Na dúvida, comece pelas de juros mais altos (cheque especial, rotativo do cartão).\n- \"notes\": o que você supôs, estimou ou não encontrou, em frases curtas em português. Não invente valores: se faltar algo importante, avise aqui.\n- \"currency\": código de 3 letras (BRL, USD...).\n- Os nomes (plano, contas, categorias, dívidas) em português.",
+    "tag_reminder": "Lembrete: a primeira linha do bloco precisa ser exatamente {tag}, para o app encontrar o bloco.",
+    "overline": "Montar com IA",
+    "title": "Importar meu plano",
+    "lead": "Sem preencher etapa por etapa: a IA lê seus extratos, faturas ou prints e devolve o plano pronto em JSON. Você confere tudo antes de criar.",
+    "manual": "Preencher à mão",
+    "step1_title": "Copiar as instruções para a IA",
+    "step1_text": "As instruções explicam à IA o formato que o app espera. Cole numa conversa nova e mande junto a sua situação.",
+    "tip_attach": "Anexe extratos, faturas do cartão, prints do app do banco, PDFs de acordos, ou descreva tudo em texto.",
+    "tip_any_ai": "Funciona com ChatGPT, Claude, Gemini ou qualquer IA de chat que aceite arquivos ou imagens.",
+    "tip_review": "Nada é criado sem a sua confirmação: o app mostra o que leu e a data de quitação antes.",
+    "copy": "Copiar instruções",
+    "copy_again": "Copiar de novo",
+    "copied_title": "Instruções copiadas",
+    "copied": "Cole na IA junto com os seus documentos e traga a resposta para o passo 2.",
+    "copy_failed": "Não consegui copiar automaticamente. Selecione o texto abaixo e copie.",
+    "show_prompt": "Ver as instruções",
+    "privacy": "Seus documentos vão só para a IA que você escolher; o app não envia nada para a internet.",
+    "step2_title": "Colar a resposta da IA",
+    "step2_text": "Cole a resposta inteira (ou só o JSON). O app procura o bloco ```json freemywallet-plan.",
+    "answer_label": "Resposta da IA",
+    "answer_placeholder": "Cole aqui a resposta da IA...",
+    "read": "Ler resposta",
+    "file": "Abrir arquivo .json",
+    "step3_title": "Conferir e criar",
+    "never": "não quita neste ritmo",
+    "total_debt": "{total} em dívidas no total",
+    "notes_title": "O que a IA supôs ou não encontrou",
+    "ignored": "Campos ignorados: {fields}",
+    "opening": "Saldo em conta hoje: {amount}",
+    "payday_fixed_day": "salário no dia {day}",
+    "payday_business_day": "salário no {day}º dia útil",
+    "categories": "Categorias da cota",
+    "debts_in_order": "Dívidas, em ordem de prioridade",
+    "lump_sum": "Valor único",
+    "installments_range": "{n} parcelas, de {first} a {last}",
+    "paid_off": "quita em {month}",
+    "adjust": "Ajustar no assistente",
+    "wizard_link": "Prefere que a IA monte o plano a partir dos seus extratos? Importar com IA"
   }
 }

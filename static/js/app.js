@@ -6,16 +6,17 @@ import * as dashboard from "./views/dashboard.js";
 import * as add from "./views/add.js";
 import * as plan from "./views/plan.js";
 import * as planEdit from "./views/planedit.js";
+import * as planImport from "./views/planimport.js";
 import * as review from "./views/review.js";
 import * as settings from "./views/settings.js";
 import * as timeline from "./views/timeline.js";
 import * as welcome from "./views/welcome.js";
 import * as wizard from "./views/wizard.js";
 
-const VIEWS = { dashboard, add, timeline, review, plan, "plan-edit": planEdit, settings, welcome, setup: wizard };
+const VIEWS = { dashboard, add, timeline, review, plan, "plan-edit": planEdit, settings, welcome, setup: wizard, import: planImport };
 const NEEDS_PLAN = new Set(["dashboard", "add", "timeline", "review", "plan", "plan-edit"]);
 // Sub-pages highlight their parent in the menu.
-const NAV_PARENT = { "plan-edit": "plan", setup: "plan" };
+const NAV_PARENT = { "plan-edit": "plan", setup: "plan", import: "plan" };
 // "g" then a letter jumps to a screen.
 const GO_KEYS = { d: "dashboard", a: "add", t: "timeline", r: "review", p: "plan", s: "settings" };
 const THEME_ICON = { system: "monitor", light: "sun", dark: "moon" };

@@ -65,6 +65,8 @@ export const api = {
   plan: () => request("GET", "/api/plan"),
   analysis: () => request("GET", "/api/analysis"),
   preview: (plan) => request("POST", "/api/plans/preview", plan),
+  importPrompt: (language) => request("GET", `/api/plans/import/prompt?language=${encodeURIComponent(language)}`),
+  readPlanImport: (response, language) => request("POST", "/api/plans/import/read", { response, language }),
   createPlan: (plan, openingBalance) =>
     request("POST", "/api/plans", { plan, opening_balance: openingBalance || 0 }),
   simulatePlan: (body) => request("POST", "/api/plan/simulate", body),

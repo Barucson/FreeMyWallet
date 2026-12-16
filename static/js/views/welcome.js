@@ -42,6 +42,12 @@ export async function render(root, ctx) {
           <a class="btn btn-primary btn-large" href="#/setup">${I18n.t("welcome.create")}${icon("arrow-right")}</a>
           <button type="button" class="btn btn-large" id="load-demo">${icon("sparkles")}${I18n.t("welcome.demo")}</button>
         </div>
+        <a class="welcome-import" href="#/import">
+          <span class="row-icon tone-good">${icon("bot")}</span>
+          <span class="row-main"><span class="row-title">${I18n.t("welcome.import")}</span>
+            <span class="row-meta">${I18n.t("welcome.import_hint")}</span></span>
+          ${icon("arrow-right")}
+        </a>
         <ul class="welcome-points">
           <li>${icon("mountain")}${I18n.t("welcome.point_date")}</li>
           <li>${icon("wallet")}${I18n.t("welcome.point_daily")}</li>

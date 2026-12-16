@@ -101,6 +101,7 @@ function plans(list) {
     <section class="card">
       <div class="card-head">
         <h2 class="card-title">${icon("layers")}${I18n.t("plan.plans")}</h2>
+        <a class="btn btn-small btn-ghost" href="#/import">${icon("sparkles")}${I18n.t("plan.import")}</a>
         <a class="btn btn-small" href="#/setup">${icon("plus")}${I18n.t("plan.new")}</a>
       </div>
       <ul class="rows-list">

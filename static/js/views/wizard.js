@@ -110,6 +110,17 @@ function review() {
       </table>` : `<div class="empty"><span class="empty-icon">${icon("party-popper")}</span><p class="empty-title">${I18n.t("wizard.r_no_debts")}</p></div>`}`;
 }
 
+// Open the wizard with a ready draft (a plan read from an AI's JSON), so the
+// user can go through it and fine-tune anything before creating it.
+export function startWizard(ready) {
+  draft = ready;
+  step = 0;
+  error = "";
+  previewData = null;
+  focusedStep = -1;
+  live = null;
+}
+
 export async function render(root, ctx) {
   if (!draft) {
     draft = newDraft();
@@ -126,6 +137,7 @@ export async function render(root, ctx) {
           <p class="overline">${I18n.t("wizard.step_of", { n: step + 1, total: STEPS.length })}</p>
           <h1 class="wizard-title">${I18n.t(`wizard.titles.${name}`)}</h1>
           <p class="wizard-lead">${I18n.t(`wizard.leads.${name}`)}</p>
+          ${step === 0 ? `<a class="import-link" href="#/import">${icon("sparkles", { className: "icon-sm" })}<span>${I18n.t("plan_import.wizard_link")}</span>${icon("arrow-right", { className: "icon-sm" })}</a>` : ""}
         </div>
         <form class="wizard-body" novalidate>
           ${name === "review" ? review() : sections[name](draft)}

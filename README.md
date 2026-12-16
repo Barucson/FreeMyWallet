@@ -25,6 +25,11 @@ no API key.
 
 ## Features
 
+- **Set up with AI, no forms:** copy the app's instructions into any chat AI
+  together with your bank statements, card bills, screenshots or PDFs; paste
+  back the JSON it returns and the app shows what it read, the assumptions
+  the AI made and your debt-free date before creating anything. The
+  step-by-step wizard is still there, and can fine-tune an imported plan.
 - **Plan:** income and payday (a fixed day or the N-th business day), fixed
   bills, a monthly allowance split into categories with optional limits,
   and debts:
@@ -252,6 +257,11 @@ chave de API. As imagens usam os **dados de exemplo**, um plano fictício.
 
 ### Funcionalidades
 
+- **Montar o plano com IA, sem formulário:** copie as instruções do app para
+  qualquer IA de chat junto com extratos, faturas, prints ou PDFs; cole de
+  volta o JSON que ela devolver e o app mostra o que leu, o que a IA supôs e a
+  data de quitação antes de criar. O assistente passo a passo continua lá e
+  pode ajustar o plano importado.
 - **Plano:**
   - renda e dia de pagamento (dia fixo ou N-ésimo dia útil);
   - contas fixas;

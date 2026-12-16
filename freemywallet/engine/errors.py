@@ -64,6 +64,12 @@ MESSAGES: dict[str, str] = {
     "unknown_change": "unknown change: {value}",
     "checkin_closed": "this check-in is already closed",
     "checkin_without_response": "this check-in has no response yet",
+    # Plans written by an AI.
+    "plan_json_missing": "no JSON block was found in the answer",
+    "plan_json_several": "the answer has more than one JSON block",
+    "plan_json_invalid": "the JSON is not valid (line {line}, column {column})",
+    "plan_json_version": "unsupported schema_version: {value}",
+    "month_before_start": "{field}: the plan starts in {month}; leave out months already past",
     # Backup files.
     "not_backup": "this is not a FreeMyWallet backup file",
     "backup_version": "unsupported backup version: {value}",

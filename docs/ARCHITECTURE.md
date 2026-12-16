@@ -17,6 +17,8 @@ freemywallet/
   security.py  ASGI middleware: local host only, same-origin JSON writes,
                size limit, security headers
   report.py    the Markdown report pasted into an AI chat (pure)
+  plan_import.py  a plan written by an AI from the user's documents: the
+               instructions, finding the JSON, turning it into a plan (pure)
   feedback.py  reads the AI's answer: finds and validates the feedback
                block, builds the change list, applies the chosen changes (pure)
   main.py      app factory: startup backup, migrations, integrity check,
@@ -166,6 +168,8 @@ data/          user data, created at runtime, git-ignored
 |---|---|---|
 | GET | `/api/health` | version and whether a plan exists |
 | POST | `/api/plans/preview` | projection for an unsaved plan (wizard review) |
+| GET | `/api/plans/import/prompt?language=` | instructions for an AI to write a plan from the user's documents |
+| POST | `/api/plans/import/read` | read the AI's JSON and preview the plan; saves nothing |
 | POST | `/api/plans` | create a plan (+ optional opening balance) and make it active |
 | GET | `/api/plan` | active plan |
 | GET | `/api/analysis` | status, comparison, debts, allowance cycle, balance, what is due |

@@ -6,17 +6,28 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import json
 import sqlite3
 from collections.abc import Callable
 from datetime import date
 from typing import Any, TypeVar
 
+from ..config import LOCALES_DIR
 from ..db import repository
 from ..db.database import atomic
 from ..engine import plan_to_dict
 from ..engine.models import Plan
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+LANGUAGES = ("pt-BR", "en")
+
+
+def locale_texts(language: str) -> dict:
+    """The interface texts of ``language`` (English when it is not known)."""
+    lang = language if language in LANGUAGES else "en"
+    return json.loads((LOCALES_DIR / f"{lang}.json").read_text(encoding="utf-8"))
 
 
 def transactional(function: F) -> F:
