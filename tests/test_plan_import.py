@@ -108,8 +108,8 @@ def test_extract_explains_what_is_wrong(text, code):
 
 def test_invalid_json_says_where():
     with pytest.raises(InputError) as error:
-        pi.extract(block('{\n  "name": "x",\n}'))
-    assert error.value.issues[0]["line"] == 2  # counted inside the block
+        pi.extract(block('{\n  "name": "x",\n  "allowance": ,\n  "debts": []\n}'))
+    assert error.value.issues[0]["line"] == 3  # counted inside the block
 
 
 # ---------------------------------------------------------------- conversion
