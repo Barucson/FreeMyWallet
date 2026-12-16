@@ -5,6 +5,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Only touch a requirement when a new release falls outside its range
+    # (a new major, or a new ruff/mypy minor). Raising the minimum to the
+    # latest release on every update would make start.bat refuse versions
+    # that work; CI always tests the newest ones anyway.
+    versioning-strategy: increase-if-necessary
     groups:
       runtime:
         patterns: ["fastapi", "uvicorn"]
