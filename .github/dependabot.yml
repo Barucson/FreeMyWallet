@@ -1,0 +1,20 @@
+# Weekly pull requests for outdated dependencies, grouped to keep the noise low.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      runtime:
+        patterns: ["fastapi", "uvicorn"]
+      dev-tools:
+        patterns: ["pytest*", "httpx", "ruff", "mypy"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

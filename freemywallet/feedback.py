@@ -258,9 +258,6 @@ def build_changes(plan: dict, feedback: dict) -> tuple[list[Change], list[dict]]
         action = item.get("action", "update")
         if action == "keep":
             continue
-        if fixed is None and action in ("update", "remove"):
-            warnings.append({"code": "unknown_fixed", "name": item["name"]})
-            continue
         if fixed is not None and action == "add":
             # Already there: treat it as an update rather than a duplicate.
             warnings.append({"code": "fixed_exists", "name": fixed["name"]})
@@ -276,7 +273,11 @@ def build_changes(plan: dict, feedback: dict) -> tuple[list[Change], list[dict]]
                     after=item["amount"],
                 )
             )
-        elif action == "remove":
+            continue
+        if fixed is None:  # "update" or "remove" of a bill the plan does not have
+            warnings.append({"code": "unknown_fixed", "name": item["name"]})
+            continue
+        if action == "remove":
             changes.append(
                 Change(
                     f"fixed:{fixed['name'].casefold()}",

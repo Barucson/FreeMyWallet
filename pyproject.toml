@@ -21,6 +21,8 @@ filterwarnings = [
 [tool.coverage.run]
 source = ["freemywallet"]
 branch = true
+# The command-line entry point only parses arguments and starts uvicorn.
+omit = ["freemywallet/__main__.py"]
 
 [tool.coverage.report]
 show_missing = true

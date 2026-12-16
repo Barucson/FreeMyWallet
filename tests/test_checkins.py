@@ -177,7 +177,7 @@ def test_apply_only_the_chosen_changes(demo):
     assert card["installments"]["2030-05"] == 80_000 and "2030-06" not in card["installments"]
     assert result["priority"] == ["demo-card", "demo-reserve"]
     assert demo["allowance"] == 100_000 and len(demo["fixed_expenses"]) == 3  # input untouched
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown change"):
         fb.apply_changes(demo, changes, {"nope"})
 
 
@@ -274,7 +274,7 @@ def test_report_is_copied_saved_and_stored(app_and_client):
 
 
 def test_report_lists_only_entries_since_the_last_answered_check_in(app_and_client, monkeypatch):
-    app, client = app_and_client
+    _, client = app_and_client
     clock = {"now": "2026-12-15T08:00:00"}
     monkeypatch.setattr(repository, "_now", lambda: clock["now"])
     create(client)

@@ -284,8 +284,8 @@ def _check_entries(old: Plan, new: Plan, transactions: list) -> None:
             if validate_transaction(tx, new):
                 raise PlanEditError("debt_kind_in_use", name=name)
         if tx.fixed_expense_id is not None and not any(f.id == tx.fixed_expense_id for f in new.fixed_expenses):
-            before = next((f for f in old.fixed_expenses if f.id == tx.fixed_expense_id), None)
-            raise PlanEditError("fixed_in_use", name=before.name if before else tx.fixed_expense_id)
+            old_fixed = next((f for f in old.fixed_expenses if f.id == tx.fixed_expense_id), None)
+            raise PlanEditError("fixed_in_use", name=old_fixed.name if old_fixed else tx.fixed_expense_id)
         if tx.category is not None and not any(c.name == tx.category for c in new.categories):
             raise PlanEditError("category_in_use", name=tx.category)
 
@@ -413,7 +413,7 @@ def update_settings(
     new = data | {"currency": currency.upper(), "locale": locale, "thresholds": thresholds}
     if new == data:
         return False
-    plan, txs = _edited(current, new, None)
+    plan, _ = _edited(current, new, None)  # also refuses a change the entries would not survive
     repository.add_version(conn, current.id, plan, current.version["baseline"], source="settings")
     return True
 
@@ -432,7 +432,7 @@ def timeline_dict(current: ActivePlan, today: date) -> dict:
 
     last = max([*rows, *baseline.months] or [plan.start_month])
     first = min([plan.start_month, *baseline.months])
-    months = []
+    months: list[dict[str, Any]] = []
     month = first
     while month <= last and len(months) < TIMELINE_MAX_MONTHS:
         row = rows.get(month)
@@ -544,7 +544,7 @@ def _review(checkin: dict, plan: Plan) -> dict:
         review["state"] = "waiting"
         return review
     extraction = fb.extract_feedback(checkin["response"])
-    if extraction.status != "ok":
+    if extraction.status != "ok" or extraction.feedback is None:
         review["state"] = extraction.status
         review["errors"] = extraction.errors
         return review

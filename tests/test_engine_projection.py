@@ -32,7 +32,7 @@ def test_acceptance_demo_plan_without_transactions(plan):
         ("2030-03", 1_200, 900, 300, 2_100),
         ("2030-04", 900, 0, 1_200, 0),
     ]
-    for row, (month, installment, lump, prepay, remaining) in zip(p.rows, expected):
+    for row, (month, installment, lump, prepay, remaining) in zip(p.rows, expected, strict=True):
         assert row.month == month
         assert row.paid_due == reais(installment)
         assert row.lump_sum.get(RESERVE, 0) == reais(lump)

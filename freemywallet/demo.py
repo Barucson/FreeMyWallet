@@ -82,17 +82,23 @@ def demo_transactions(plan: dict, today: date) -> list[dict]:
     payday = payday_for(month, plan["payday"]["kind"], plan["payday"]["day"])
     spend_from = start
     if payday <= today:
-        day = payday.isoformat()
+        paid_on = payday.isoformat()
         txs += [
-            {"type": "income", "date": day, "month": month, "amount": 400_000, "note": "Salário" if pt else "Salary"},
+            {
+                "type": "income",
+                "date": paid_on,
+                "month": month,
+                "amount": 400_000,
+                "note": "Salário" if pt else "Salary",
+            },
             {
                 "type": "fixed_expense_paid",
-                "date": day,
+                "date": paid_on,
                 "month": month,
                 "amount": 45_000,
                 "fixed_expense_id": "demo-rent",
             },
-            {"type": "installment_paid", "date": day, "month": month, "amount": 180_000, "debt_id": DEMO_CARD_ID},
+            {"type": "installment_paid", "date": paid_on, "month": month, "amount": 180_000, "debt_id": DEMO_CARD_ID},
         ]
         spend_from = payday
     # Allowance spending spread between the cycle start and today, at about

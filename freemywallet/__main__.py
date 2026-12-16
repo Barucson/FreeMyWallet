@@ -7,7 +7,8 @@ import sys
 import threading
 import webbrowser
 
-if sys.version_info < (3, 11):
+# Kept on purpose: an older Python must get this message, not a SyntaxError.
+if sys.version_info < (3, 11):  # noqa: UP036
     sys.exit("FreeMyWallet needs Python 3.11 or newer.")
 
 import uvicorn

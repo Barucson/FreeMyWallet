@@ -182,27 +182,33 @@ tests/          pytest
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), including the HTTP API table.
 
-## Tests
+## Tests and checks
 
 ```bash
 # Windows
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m pytest -q --cov
 
 # Linux / macOS
 .venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q --cov
 ```
 
-There are 117 tests:
+The tests cover:
 - the engine rules, including the acceptance table in `docs/ENGINE.md`;
 - storage and every API route;
 - plan editing and versions;
 - the AI report and feedback parser;
-- settings and backup round trips.
+- settings and backup round trips;
+- the security rules (foreign hosts, cross-site writes, headers);
+- all-or-nothing writes, concurrent writers and migrations.
 
-GitHub Actions runs them on every push on Ubuntu and Windows (Python 3.11
-and 3.13). A macOS run (3.13) can be started by hand from the Actions tab.
+Coverage must stay at 90% or more, and any warning fails the run.
+[CONTRIBUTING.md](CONTRIBUTING.md) lists the other checks (ruff for lint and
+format, mypy for types). GitHub Actions runs all of them on every push, and
+the tests on Ubuntu and Windows with Python 3.11, 3.13 and 3.14. A macOS
+run can be started by hand from the Actions tab. Security reports:
+[SECURITY.md](SECURITY.md).
 
 ## Roadmap
 

@@ -114,6 +114,7 @@ def build_report(
     cycle = situation.cycle
     loc = plan.locale
     names = {d.id: d.name for d in plan.debts}
+    debts = {d.id: d for d in plan.debts}
 
     def m(cents: int) -> str:
         return money(cents, loc)
@@ -124,7 +125,7 @@ def build_report(
     # Months: from the first planned month to the later of the two payoffs.
     rows = {r.month: r for r in projection.rows}
     months = sorted(set(rows) | set(baseline.months))[:MONTHS_LIMIT]
-    monthly = []
+    monthly: list[dict[str, Any]] = []
     for month in months:
         row, planned = rows.get(month), baseline.months.get(month)
         monthly.append(
@@ -170,7 +171,7 @@ def build_report(
                 ["Status", f"{status.level} ({status_label})" + (f": {'; '.join(reasons)}" if reasons else "")],
                 ["Projected payoff", projection.payoff_month or "not within 30 years at this pace"],
                 ["Baseline payoff", baseline.payoff_month or "—"],
-                ["Months late (+) / ahead (−)", "—" if delay is None else str(delay)],
+                ["Months late (+) / ahead (−)", "—" if delay is None else str(delay)],  # noqa: RUF001 (a real minus sign)
                 ["Debt left now", m(situation.remaining_total)],
                 ["Debt the baseline expected at the end of this month", m(comparison.remaining_baseline)],
                 ["Account balance (from entries)", m(situation.balance)],
@@ -190,8 +191,8 @@ def build_report(
                 [
                     str(i + 1),
                     names[debt_id],
-                    plan.debt_by_id(debt_id).kind,
-                    m(plan.debt_by_id(debt_id).original_total),
+                    debts[debt_id].kind,
+                    m(debts[debt_id].original_total),
                     m(situation.remaining_by_debt.get(debt_id, 0)),
                     baseline.debt_payoff.get(debt_id) or "—",
                     projection.debt_payoff.get(debt_id) or "—",

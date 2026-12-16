@@ -23,6 +23,13 @@ from ..engine.serialization import (
 from .database import atomic
 
 
+def _rowid(cur: sqlite3.Cursor) -> int:
+    # Always set after a successful INSERT; the check keeps the type exact.
+    if cur.lastrowid is None:
+        raise RuntimeError("INSERT did not return a row id")
+    return cur.lastrowid
+
+
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
@@ -44,7 +51,7 @@ def create_plan(
             "INSERT INTO plans (name, is_active, is_demo, created_at) VALUES (?, 0, ?, ?)",
             (plan.name, int(is_demo), _now()),
         )
-        plan_id = cur.lastrowid
+        plan_id = _rowid(cur)
         _insert_version(conn, plan_id, 1, plan, baseline, source, "")
         if activate:
             conn.execute("UPDATE plans SET is_active = (id = ?)", (plan_id,))
@@ -105,7 +112,7 @@ def _insert_version(conn, plan_id, version, plan, baseline, source, note) -> int
             json.dumps(baseline_to_dict(baseline), ensure_ascii=False),
         ),
     )
-    return cur.lastrowid
+    return _rowid(cur)
 
 
 def list_plans(conn: sqlite3.Connection) -> list[dict]:
@@ -188,7 +195,7 @@ def add_transaction(conn: sqlite3.Connection, plan_id: int, tx: Transaction) -> 
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (plan_id, tx.type, data["date"], tx.month, tx.amount, tx.note, _details(data), _now()),
         )
-    return cur.lastrowid
+    return _rowid(cur)
 
 
 def update_transaction(conn: sqlite3.Connection, plan_id: int, tx_id: int, tx: Transaction) -> None:
@@ -248,7 +255,7 @@ def add_checkin(conn: sqlite3.Connection, plan_id: int, created_at: str, report:
         cur = conn.execute(
             "INSERT INTO checkins (plan_id, created_at, report) VALUES (?, ?, ?)", (plan_id, created_at, report)
         )
-    return cur.lastrowid
+    return _rowid(cur)
 
 
 def set_checkin_response(conn: sqlite3.Connection, checkin_id: int, response: str, feedback: dict | None) -> None:
@@ -298,7 +305,7 @@ def add_goal(conn: sqlite3.Connection, name: str, amount: int, priority: int = 0
             "INSERT INTO goals (name, amount, priority, note, created_at) VALUES (?, ?, ?, ?, ?)",
             (name, amount, priority, note, _now()),
         )
-    return cur.lastrowid
+    return _rowid(cur)
 
 
 def list_goals(conn: sqlite3.Connection) -> list[dict]:

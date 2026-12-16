@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` (git config blame.ignoreRevsFile .git-blame-ignore-revs;
+# GitHub uses this file automatically).
+
+# style: format the code with ruff and sort imports
+ee080ca2258cac199f165ecb4a020357110f6fd1

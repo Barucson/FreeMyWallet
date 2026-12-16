@@ -53,9 +53,13 @@ def test_atomic_saves_everything_or_nothing(conn):
         repository.add_goal(conn, "b", 2)
     assert goals(conn) == ["a", "b"]
 
-    with pytest.raises(RuntimeError), database.atomic(conn):
-        repository.add_goal(conn, "c", 3)
-        raise RuntimeError("boom")
+    def add_then_fail() -> None:
+        with database.atomic(conn):
+            repository.add_goal(conn, "c", 3)
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        add_then_fail()
     assert goals(conn) == ["a", "b"]
     assert not conn.in_transaction
 
@@ -73,10 +77,14 @@ def test_an_inner_failure_can_be_handled_without_losing_the_outer_work(conn):
 
 
 def test_an_outer_failure_undoes_inner_blocks_too(conn):
-    with pytest.raises(RuntimeError), database.atomic(conn):
+    def inner_then_fail() -> None:
         with database.atomic(conn):
-            repository.add_goal(conn, "inner", 1)
-        raise RuntimeError("outer")
+            with database.atomic(conn):
+                repository.add_goal(conn, "inner", 1)
+            raise RuntimeError("outer")
+
+    with pytest.raises(RuntimeError):
+        inner_then_fail()
     assert goals(conn) == []
 
 
@@ -123,7 +131,7 @@ def test_concurrent_writers_wait_for_each_other(db_path, plan):
                 repository.add_version(
                     connection, plan_id, plan, create_baseline(plan, [], BEFORE_START), source="edit"
                 )
-        except Exception as error:  # pragma: no cover - reported below
+        except sqlite3.Error as error:  # pragma: no cover - reported below
             errors.append(error)
         finally:
             connection.close()

@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import Any, TypeVar
 
 from ..engine.errors import InputError
 from ..engine.serialization import (
@@ -65,8 +66,7 @@ def export_all(conn: sqlite3.Connection, app_version: str) -> dict:
 # ---------------------------------------------------------------- import
 
 
-def _is_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
+T = TypeVar("T")
 
 
 class _Reader:
@@ -77,13 +77,14 @@ class _Reader:
             raise InputError("not_object", field=path)
         self.item, self.path = item, path
 
-    def int(self, key: str, *, minimum: int | None = None, nullable: bool = False) -> int | None:
+    def integer(self, key: str, *, minimum: int | None = None) -> int:
         value = self.item.get(key)
-        if value is None and nullable:
-            return None
-        if not _is_int(value) or (minimum is not None and value < minimum):
+        if not isinstance(value, int) or isinstance(value, bool) or (minimum is not None and value < minimum):
             raise InputError("not_integer", field=f"{self.path}.{key}")
         return value
+
+    def optional_integer(self, key: str) -> int | None:
+        return None if self.item.get(key) is None else self.integer(key)
 
     def text(self, key: str, *, default: str | None = None) -> str:
         value = self.item.get(key, default)
@@ -91,21 +92,19 @@ class _Reader:
             raise InputError("not_text", field=f"{self.path}.{key}")
         return value
 
-    def bool(self, key: str) -> bool:
+    def flag(self, key: str) -> bool:
         value = self.item.get(key, False)
         if not isinstance(value, bool):
             raise InputError("not_bool", field=f"{self.path}.{key}")
         return value
 
-    def obj(self, key: str, *, nullable: bool = False) -> dict | None:
+    def obj(self, key: str) -> dict:
         value = self.item.get(key)
-        if value is None and nullable:
-            return None
         if not isinstance(value, dict):
             raise InputError("not_object", field=f"{self.path}.{key}")
         return value
 
-    def parse(self, key: str, parser):
+    def parse(self, key: str, parser: Callable[[dict], T]) -> T:
         try:
             return parser(self.obj(key))
         except InputError as error:
@@ -129,15 +128,15 @@ def read_backup(data: Any) -> dict:
     if data.get("format_version") != FORMAT_VERSION:
         raise InputError("backup_version", value=str(data.get("format_version")))
 
-    plans = []
+    plans: list[dict[str, Any]] = []
     for i, item in enumerate(_list(data, "plans")):
         r = _Reader(item, f"plans[{i}]")
         plans.append(
             {
-                "id": r.int("id", minimum=1),
+                "id": r.integer("id", minimum=1),
                 "name": r.text("name"),
-                "is_active": r.bool("is_active"),
-                "is_demo": r.bool("is_demo"),
+                "is_active": r.flag("is_active"),
+                "is_demo": r.flag("is_demo"),
                 "created_at": r.text("created_at"),
             }
         )
@@ -149,13 +148,14 @@ def read_backup(data: Any) -> dict:
     if plans and not any(p["is_active"] for p in plans):
         plans[-1]["is_active"] = True
 
-    versions, latest = [], {}
+    versions: list[dict[str, Any]] = []
+    latest: dict[int, dict[str, Any]] = {}
     for i, item in enumerate(_list(data, "plan_versions")):
         r = _Reader(item, f"plan_versions[{i}]")
-        version = {
-            "id": r.int("id", minimum=1),
-            "plan_id": r.int("plan_id"),
-            "version": r.int("version", minimum=1),
+        version: dict[str, Any] = {
+            "id": r.integer("id", minimum=1),
+            "plan_id": r.integer("plan_id"),
+            "version": r.integer("version", minimum=1),
             "created_at": r.text("created_at"),
             "source": r.text("source"),
             "note": r.text("note", default=""),
@@ -178,7 +178,7 @@ def read_backup(data: Any) -> dict:
     transactions = []
     for i, item in enumerate(_list(data, "transactions")):
         r = _Reader(item, f"transactions[{i}]")
-        plan_id = r.int("plan_id")
+        plan_id = r.integer("plan_id")
         if plan_id not in plan_ids:
             raise InputError("no_such_plan", field=f"transactions[{i}].plan_id")
         fields = {
@@ -186,7 +186,7 @@ def read_backup(data: Any) -> dict:
             "type": r.text("type"),
             "date": r.text("date"),
             "month": r.text("month"),
-            "amount": r.int("amount"),
+            "amount": r.integer("amount"),
             "note": r.text("note", default=""),
         }
         try:
@@ -197,7 +197,7 @@ def read_backup(data: Any) -> dict:
         if errors:
             raise InputError.of(errors).inside(f"transactions[{i}]")
         transactions.append(
-            {"id": r.int("id", minimum=1), "plan_id": plan_id, "tx": tx, "created_at": r.text("created_at")}
+            {"id": r.integer("id", minimum=1), "plan_id": plan_id, "tx": tx, "created_at": r.text("created_at")}
         )
     if len({t["id"] for t in transactions}) != len(transactions):
         raise InputError("repeated_id", field="transactions")
@@ -207,14 +207,14 @@ def read_backup(data: Any) -> dict:
     for i, item in enumerate(_list(data, "checkins")):
         r = _Reader(item, f"checkins[{i}]")
         checkin = {
-            "id": r.int("id", minimum=1),
-            "plan_id": r.int("plan_id"),
+            "id": r.integer("id", minimum=1),
+            "plan_id": r.integer("plan_id"),
             "created_at": r.text("created_at"),
             "report": r.text("report", default=""),
             "response": r.text("response", default=""),
-            "feedback": r.obj("feedback", nullable=True),
+            "feedback": None if item.get("feedback") is None else r.obj("feedback"),
             "result": r.text("result", default="none"),
-            "plan_version_id": r.int("plan_version_id", nullable=True),
+            "plan_version_id": r.optional_integer("plan_version_id"),
         }
         if checkin["plan_id"] not in plan_ids:
             raise InputError("no_such_plan", field=f"checkins[{i}].plan_id")
@@ -229,10 +229,10 @@ def read_backup(data: Any) -> dict:
         r = _Reader(item, f"goals[{i}]")
         goals.append(
             {
-                "id": r.int("id", minimum=1),
+                "id": r.integer("id", minimum=1),
                 "name": r.text("name"),
-                "amount": r.int("amount", minimum=0),
-                "priority": r.int("priority"),
+                "amount": r.integer("amount", minimum=0),
+                "priority": r.integer("priority"),
                 "note": r.text("note", default=""),
                 "created_at": r.text("created_at"),
             }
@@ -306,7 +306,8 @@ def import_all(conn: sqlite3.Connection, data: Any) -> dict:
                 rows,
             )
             conn.executemany(
-                "INSERT INTO checkins (id, plan_id, created_at, report, response, feedback_json, result, plan_version_id)"
+                "INSERT INTO checkins"
+                " (id, plan_id, created_at, report, response, feedback_json, result, plan_version_id)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (

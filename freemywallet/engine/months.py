@@ -85,7 +85,8 @@ def payday_for(month: str, kind: str, day: int) -> date:
                 last_weekday = current
                 if found == day:
                     return current
-        assert last_weekday is not None  # every month has weekdays
+        if last_weekday is None:  # impossible: every month has weekdays
+            raise RuntimeError(f"no weekday in {month}")
         return last_weekday
     raise ValueError(f"unknown payday kind {kind!r}")
 
