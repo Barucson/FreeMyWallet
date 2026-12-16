@@ -9,7 +9,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from freemywallet.api.routes import get_today
+from freemywallet.api.deps import get_today
 from freemywallet.config import LOCALES_DIR, DataPaths
 from freemywallet.engine import plan_from_dict
 from freemywallet.engine.errors import MESSAGES, InputError

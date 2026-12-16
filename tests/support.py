@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -10,5 +12,5 @@ from fastapi.testclient import TestClient
 LOCAL_URL = "http://127.0.0.1:8000"
 
 
-def local_client(app: FastAPI) -> TestClient:
-    return TestClient(app, base_url=LOCAL_URL)
+def local_client(app: FastAPI, **kwargs: Any) -> TestClient:
+    return TestClient(app, base_url=LOCAL_URL, **kwargs)

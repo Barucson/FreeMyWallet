@@ -96,7 +96,8 @@
     "bad_length": "Request refused: invalid size.",
     "too_large": "The file is too large (20 MB limit).",
     "json_required": "Request refused: the data must be JSON.",
-    "plan_changed": "The plan was changed in another tab or window (it is now version {version}). Reload the page to edit the current version."
+    "plan_changed": "The plan was changed in another tab or window (it is now version {version}). Reload the page to edit the current version.",
+    "internal": "Unexpected server error. Nothing was saved; try again. If it keeps happening, check the terminal window."
   },
   "welcome": {
     "title": "Get out of debt with a plan.",

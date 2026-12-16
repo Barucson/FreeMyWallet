@@ -10,12 +10,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api.routes import invalid_detail, router
+from .api import router
+from .api.deps import invalid_detail
 from .config import BACKUPS_TO_KEEP, LOCALES_DIR, STATIC_DIR, DataPaths, default_data_paths
 from .db import database
 from .security import LocalOnlyMiddleware
 
-log = logging.getLogger("freemywallet")
+log = logging.getLogger(__name__)
 
 
 def create_app(paths: DataPaths | None = None, *, backup_on_start: bool = True) -> FastAPI:
@@ -29,9 +30,11 @@ def create_app(paths: DataPaths | None = None, *, backup_on_start: bool = True) 
             backup = database.backup_database(paths.database, paths.backups, keep=BACKUPS_TO_KEEP)
             if backup:
                 log.info("Backup saved to %s", backup)
+        log.info("Data folder: %s", paths.root)
         conn = database.connect(paths.database)
         try:
-            database.migrate(conn)
+            schema = database.migrate(conn)
+            log.info("Database ready (schema version %d)", schema)
             # A damaged file or a broken reference is reported, not repaired:
             # the backups folder has the copies taken on earlier starts.
             problems = database.check_integrity(conn)
@@ -56,6 +59,14 @@ def create_app(paths: DataPaths | None = None, *, backup_on_start: bool = True) 
         issues = [_issue_from_pydantic(e) for e in error.errors()]
         message = "; ".join(f"{i['field']}: {e.get('msg', '')}" for i, e in zip(issues, error.errors(), strict=True))
         return JSONResponse(status_code=422, content={"detail": invalid_detail(issues, message)})
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, error: Exception) -> JSONResponse:
+        # A bug, not bad input. The request's transaction is already undone;
+        # the traceback goes to the log (the console window), and the page gets
+        # a code it can translate instead of a bare "Internal Server Error".
+        log.exception("Unexpected error on %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=500, content={"detail": {"code": "internal", "message": "unexpected error"}})
 
     app.mount("/locales", StaticFiles(directory=LOCALES_DIR), name="locales")
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

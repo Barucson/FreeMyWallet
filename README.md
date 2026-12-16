@@ -165,8 +165,9 @@ All the rules, with the reasons behind them, are in [docs/ENGINE.md](docs/ENGINE
 freemywallet/
   engine/       pure calculation: no I/O, no clock (today is a parameter)
   db/           SQLite schema + migrations, repository, JSON backup
-  api/          FastAPI routes (thin)
-  service.py    glue between the database and the engine
+  services/     glue between the database and the engine, one module per subject
+  api/          FastAPI routers (thin), one per subject
+  security.py   only the app's own page may use the server
   report.py     the AI report (pure)
   feedback.py   reads and validates the AI's answer, builds the diff (pure)
 static/         HTML, CSS and vanilla JS modules: no build step, no Node

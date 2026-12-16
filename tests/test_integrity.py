@@ -10,12 +10,12 @@ from datetime import date
 import pytest
 from fastapi import Depends, HTTPException
 
-from freemywallet import service
-from freemywallet.api.routes import get_conn, get_today
+from freemywallet.api.deps import get_conn, get_today
 from freemywallet.config import DataPaths
 from freemywallet.db import database, repository
 from freemywallet.engine import create_baseline
 from freemywallet.main import create_app
+from freemywallet.services import plans as plan_services
 
 from .conftest import BEFORE_START
 from .support import local_client
@@ -95,12 +95,12 @@ def test_a_failed_service_operation_leaves_nothing_behind(conn, monkeypatch):
 
     monkeypatch.setattr(repository, "add_transaction", fail)
     with pytest.raises(sqlite3.OperationalError):
-        service.create_plan(conn, wizard_plan(), TODAY, opening_balance=50_000)
+        plan_services.create_plan(conn, wizard_plan(), TODAY, opening_balance=50_000)
     assert repository.list_plans(conn) == []
 
 
 def test_reloading_the_demo_keeps_the_old_one_if_the_new_one_fails(conn, monkeypatch):
-    service.load_demo(conn, "pt-BR", TODAY)
+    plan_services.load_demo(conn, "pt-BR", TODAY)
     before = repository.list_plans(conn)
 
     def fail(*args, **kwargs):
@@ -108,7 +108,7 @@ def test_reloading_the_demo_keeps_the_old_one_if_the_new_one_fails(conn, monkeyp
 
     monkeypatch.setattr(repository, "create_plan", fail)
     with pytest.raises(sqlite3.OperationalError):
-        service.load_demo(conn, "en", TODAY)
+        plan_services.load_demo(conn, "en", TODAY)
     assert repository.list_plans(conn) == before
 
 

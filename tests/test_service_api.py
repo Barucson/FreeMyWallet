@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from freemywallet.api.routes import get_today
+from freemywallet.api.deps import get_today
 from freemywallet.config import DataPaths
 from freemywallet.demo import demo_plan_dict, demo_transactions
 from freemywallet.main import create_app
@@ -58,14 +58,15 @@ def test_demo_transactions_are_never_in_the_future():
 
 @pytest.mark.parametrize("today", [date(2026, 12, 1), date(2026, 12, 7), date(2026, 12, 15), date(2026, 12, 31)])
 def test_demo_opens_green_on_any_day(today):
-    from freemywallet import service
     from freemywallet.db import database
+    from freemywallet.services import analysis, plans
+    from freemywallet.services.common import active
 
     conn = database.connect(":memory:")
     database.migrate(conn)
-    service.load_demo(conn, "pt-BR", today)
-    analysis = service.analysis_dict(service.active(conn), today)
-    assert analysis["status"]["level"] == "green", analysis["status"]
+    plans.load_demo(conn, "pt-BR", today)
+    result = analysis.analysis_dict(active(conn), today)
+    assert result["status"]["level"] == "green", result["status"]
     conn.close()
 
 

@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from freemywallet import feedback as fb
-from freemywallet.api.routes import get_now, get_today
+from freemywallet.api.deps import get_now, get_today
 from freemywallet.config import DataPaths
 from freemywallet.db import repository
 from freemywallet.demo import demo_plan_dict

@@ -7,6 +7,7 @@ objects go in and out through the serialization helpers.
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from datetime import datetime
 
@@ -21,6 +22,8 @@ from ..engine.serialization import (
     transaction_to_dict,
 )
 from .database import atomic
+
+log = logging.getLogger(__name__)
 
 
 def _rowid(cur: sqlite3.Cursor) -> int:
@@ -55,6 +58,7 @@ def create_plan(
         _insert_version(conn, plan_id, 1, plan, baseline, source, "")
         if activate:
             conn.execute("UPDATE plans SET is_active = (id = ?)", (plan_id,))
+    log.info("Plan %d created (source: %s)", plan_id, source)
     return plan_id
 
 
@@ -78,7 +82,9 @@ def add_version(
         conn.execute("UPDATE plans SET name = ? WHERE id = ?", (plan.name, plan_id))
         if category_renames:
             _rename_categories(conn, plan_id, category_renames)
-        return _insert_version(conn, plan_id, last + 1, plan, baseline, source, note)
+        version_id = _insert_version(conn, plan_id, last + 1, plan, baseline, source, note)
+    log.info("Plan %d: version %d saved (source: %s)", plan_id, last + 1, source)
+    return version_id
 
 
 def _rename_categories(conn: sqlite3.Connection, plan_id: int, renames: dict[str, str]) -> None:

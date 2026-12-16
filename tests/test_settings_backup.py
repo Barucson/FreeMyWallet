@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from freemywallet.api.routes import get_today
+from freemywallet.api.deps import get_today
 from freemywallet.config import DataPaths
 from freemywallet.main import create_app
 

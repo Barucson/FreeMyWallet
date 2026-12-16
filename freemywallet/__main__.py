@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 import threading
 import webbrowser
@@ -21,7 +22,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="freemywallet")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    parser.add_argument("--verbose", action="store_true", help="log more detail (debug level)")
     args = parser.parse_args()
+
+    # The app's own events (start, backups, new plan versions, imports) go to
+    # the console. Never amounts, names or notes: only ids, counts and files.
+    # uvicorn's access log stays off for the same reason.
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
 
     url = f"http://{HOST}:{args.port}"
     if not args.no_browser:

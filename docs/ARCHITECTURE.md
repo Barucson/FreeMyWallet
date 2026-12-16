@@ -6,14 +6,21 @@ freemywallet/
                situation, status, analysis, serialization
   db/          SQLite: schema + migrations, backups, repository functions,
                transfer.py (full JSON export / validated import)
-  api/         FastAPI routes (thin: parse input, call the service, return JSON)
-  service.py   glue between db and engine: create plans (ids, baseline),
-               analysis for the UI, validated transactions, sample data,
-               AI check-ins
+  services/    glue between db and engine, one module per subject:
+               common (active plan, @transactional), plans (create, sample
+               data, switch, delete), editing (versions, revert, settings),
+               analysis (dashboard, timeline), transactions, checkins (AI)
+  api/         FastAPI routers, thin (parse input, call a service, return
+               JSON): deps (connection, clock, active plan, error answers),
+               plans, checkins, transactions, settings (+ backup, health),
+               goals; api/__init__.py mounts them all under /api
+  security.py  ASGI middleware: local host only, same-origin JSON writes,
+               size limit, security headers
   report.py    the Markdown report pasted into an AI chat (pure)
   feedback.py  reads the AI's answer: finds and validates the feedback
                block, builds the change list, applies the chosen changes (pure)
-  main.py      app factory: startup backup, migrations, static files
+  main.py      app factory: startup backup, migrations, integrity check,
+               error handlers, static files
   demo.py      fictitious sample plan and transactions
 static/        HTML + CSS + vanilla JS (no build step)
   js/app.js    hash router; js/views/*.js one module per screen
@@ -26,6 +33,15 @@ data/          user data, created at runtime, git-ignored
 ```
 
 ## Decisions
+
+- **Logging without personal data.** `python -m freemywallet` logs the app's
+  own events to the console (start, data folder, schema version, backups,
+  plans created, versions saved, check-ins, backup imports). Only ids,
+  counts, sources and file names: never amounts, names or notes, and
+  uvicorn's access log is off. `--verbose` adds debug detail. A test checks
+  that no personal value reaches the log. An unexpected exception is logged
+  with its traceback, its request's transaction is undone, and the page
+  gets `500 {"code": "internal"}`, which it translates.
 
 - **Local only.** The server binds to `127.0.0.1`. No accounts, no cloud.
 - **Only its own page can use it** (`freemywallet/security.py`, an ASGI
@@ -65,9 +81,9 @@ data/          user data, created at runtime, git-ignored
   instead of reading data that is about to change or failing with
   "database is locked"); inner blocks are savepoints. Three layers use it:
   - every request that writes (`POST`/`PUT`/`PATCH`/`DELETE`) is one
-    transaction in `routes.get_conn`, including its reads and checks; any
+    transaction in `api.deps.get_conn`, including its reads and checks; any
     error, an `HTTPException` included, undoes it;
-  - every service operation that writes (`@_atomic` in `service.py`), so it
+  - every service operation that writes (`@transactional`), so it
     is safe to call outside a request too;
   - every repository function that writes.
 - **No lost updates between tabs.** The plan editor and the settings screen

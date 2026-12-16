@@ -96,7 +96,8 @@
     "bad_length": "Pedido recusado: tamanho inválido.",
     "too_large": "O arquivo é grande demais (limite de 20 MB).",
     "json_required": "Pedido recusado: os dados precisam ser JSON.",
-    "plan_changed": "O plano foi alterado em outra aba ou janela (agora está na versão {version}). Recarregue a página para editar a versão atual."
+    "plan_changed": "O plano foi alterado em outra aba ou janela (agora está na versão {version}). Recarregue a página para editar a versão atual.",
+    "internal": "Erro inesperado no servidor. Nada foi salvo; tente de novo. Se continuar, veja a janela do terminal."
   },
   "welcome": {
     "title": "Saia das dívidas com um plano.",
