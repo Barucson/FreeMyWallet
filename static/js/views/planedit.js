@@ -26,6 +26,9 @@ function body() {
     reset_baseline: resetBaseline,
     category_renames: categoryRenames(draft),
     note: note.trim(),
+    // The version the draft came from: if another tab saved meanwhile, the
+    // server refuses instead of undoing that change.
+    base_version: Number(loadedVersion.split(":")[1]),
   };
 }
 

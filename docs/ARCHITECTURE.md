@@ -53,8 +53,27 @@ data/          user data, created at runtime, git-ignored
 - **Transactions** keep common fields in columns (type, date, month, amount)
   and type-specific fields in a JSON `details` column.
 - **Migrations** are an append-only list; `PRAGMA user_version` records how
-  many ran. The database is backed up on every start (newest 10 kept)
-  **before** migrations run.
+  many ran. Each one runs in its own transaction with the version bump, so
+  a failing migration leaves the database as it was. The database is backed
+  up on every start (newest 10 kept) **before** migrations run, and then
+  checked (`PRAGMA quick_check` and `foreign_key_check`); problems are
+  logged and reported by `/api/health`, never repaired silently.
+- **Writes are all-or-nothing.** Connections are opened with
+  `isolation_level=None`, so transactions start only where the code says:
+  `database.atomic(conn)`. The outermost block runs `BEGIN IMMEDIATE`,
+  which takes the write lock at once (a second writer waits, up to 10 s,
+  instead of reading data that is about to change or failing with
+  "database is locked"); inner blocks are savepoints. Three layers use it:
+  - every request that writes (`POST`/`PUT`/`PATCH`/`DELETE`) is one
+    transaction in `routes.get_conn`, including its reads and checks; any
+    error, an `HTTPException` included, undoes it;
+  - every service operation that writes (`@_atomic` in `service.py`), so it
+    is safe to call outside a request too;
+  - every repository function that writes.
+- **No lost updates between tabs.** The plan editor and the settings screen
+  send `base_version`, the version they were opened on. If the plan has a
+  newer version, the save gets `409 plan_changed` instead of quietly
+  undoing the other change.
 - **No clock in the engine.** Routes get `today` from the `get_today`
   dependency, which tests override to pin the date.
 - **Sample data** is the same fictitious plan the tests use, shifted to start

@@ -32,12 +32,19 @@ def create_app(paths: DataPaths | None = None, *, backup_on_start: bool = True) 
         conn = database.connect(paths.database)
         try:
             database.migrate(conn)
+            # A damaged file or a broken reference is reported, not repaired:
+            # the backups folder has the copies taken on earlier starts.
+            problems = database.check_integrity(conn)
         finally:
             conn.close()
+        app.state.integrity_problems = problems
+        for problem in problems:
+            log.error("Database integrity problem: %s (backups are in %s)", problem, paths.backups)
         yield
 
     app = FastAPI(title="FreeMyWallet", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
     app.state.paths = paths
+    app.state.integrity_problems = []
     # Outermost layer: refuses foreign hosts, cross-site writes and huge
     # bodies before anything else runs, and adds the security headers.
     app.add_middleware(LocalOnlyMiddleware)

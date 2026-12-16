@@ -10,6 +10,7 @@ import json
 import sqlite3
 from datetime import datetime
 
+from .database import atomic
 from ..engine.models import Baseline, Plan, Transaction
 from ..engine.serialization import (
     TX_FIELDS,
@@ -38,7 +39,7 @@ def create_plan(
     is_demo: bool = False,
     activate: bool = True,
 ) -> int:
-    with conn:
+    with atomic(conn):
         cur = conn.execute(
             "INSERT INTO plans (name, is_active, is_demo, created_at) VALUES (?, 0, ?, ?)",
             (plan.name, int(is_demo), _now()),
@@ -63,7 +64,7 @@ def add_version(
     """Store a new version. Renamed categories are carried over to the
     allowance expenses in the same database transaction, so the entries
     never point to a category the plan no longer has."""
-    with conn:
+    with atomic(conn):
         last = conn.execute("SELECT MAX(version) FROM plan_versions WHERE plan_id = ?", (plan_id,)).fetchone()[0]
         if last is None:
             raise LookupError(f"plan {plan_id} not found")
@@ -125,19 +126,19 @@ def get_active_plan_id(conn: sqlite3.Connection) -> int | None:
 
 
 def set_active_plan(conn: sqlite3.Connection, plan_id: int) -> None:
-    with conn:
+    with atomic(conn):
         if conn.execute("SELECT 1 FROM plans WHERE id = ?", (plan_id,)).fetchone() is None:
             raise LookupError(f"plan {plan_id} not found")
         conn.execute("UPDATE plans SET is_active = (id = ?)", (plan_id,))
 
 
 def delete_plan(conn: sqlite3.Connection, plan_id: int) -> None:
-    with conn:
+    with atomic(conn):
         conn.execute("DELETE FROM plans WHERE id = ?", (plan_id,))
 
 
 def delete_demo_plans(conn: sqlite3.Connection) -> int:
-    with conn:
+    with atomic(conn):
         return conn.execute("DELETE FROM plans WHERE is_demo = 1").rowcount
 
 
@@ -184,7 +185,7 @@ def _version_dict(row: sqlite3.Row) -> dict:
 
 def add_transaction(conn: sqlite3.Connection, plan_id: int, tx: Transaction) -> int:
     data = transaction_to_dict(tx)
-    with conn:
+    with atomic(conn):
         cur = conn.execute(
             "INSERT INTO transactions (plan_id, type, date, month, amount, note, details, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -195,7 +196,7 @@ def add_transaction(conn: sqlite3.Connection, plan_id: int, tx: Transaction) -> 
 
 def update_transaction(conn: sqlite3.Connection, plan_id: int, tx_id: int, tx: Transaction) -> None:
     data = transaction_to_dict(tx)
-    with conn:
+    with atomic(conn):
         cur = conn.execute(
             "UPDATE transactions SET type = ?, date = ?, month = ?, amount = ?, note = ?, details = ?"
             " WHERE id = ? AND plan_id = ?",
@@ -206,7 +207,7 @@ def update_transaction(conn: sqlite3.Connection, plan_id: int, tx_id: int, tx: T
 
 
 def delete_transaction(conn: sqlite3.Connection, plan_id: int, tx_id: int) -> None:
-    with conn:
+    with atomic(conn):
         cur = conn.execute("DELETE FROM transactions WHERE id = ? AND plan_id = ?", (tx_id, plan_id))
     if cur.rowcount == 0:
         raise LookupError(f"transaction {tx_id} not found")
@@ -250,7 +251,7 @@ def transaction_ids_created_after(conn: sqlite3.Connection, plan_id: int, since:
 
 
 def add_checkin(conn: sqlite3.Connection, plan_id: int, created_at: str, report: str = "") -> int:
-    with conn:
+    with atomic(conn):
         cur = conn.execute(
             "INSERT INTO checkins (plan_id, created_at, report) VALUES (?, ?, ?)", (plan_id, created_at, report)
         )
@@ -260,7 +261,7 @@ def add_checkin(conn: sqlite3.Connection, plan_id: int, created_at: str, report:
 def set_checkin_response(
     conn: sqlite3.Connection, checkin_id: int, response: str, feedback: dict | None
 ) -> None:
-    with conn:
+    with atomic(conn):
         conn.execute(
             "UPDATE checkins SET response = ?, feedback_json = ? WHERE id = ?",
             (response, json.dumps(feedback, ensure_ascii=False) if feedback is not None else None, checkin_id),
@@ -270,7 +271,7 @@ def set_checkin_response(
 def finish_checkin(
     conn: sqlite3.Connection, checkin_id: int, result: str, plan_version_id: int | None = None
 ) -> None:
-    with conn:
+    with atomic(conn):
         conn.execute(
             "UPDATE checkins SET result = ?, plan_version_id = ? WHERE id = ?", (result, plan_version_id, checkin_id)
         )
@@ -304,7 +305,7 @@ def list_checkins(conn: sqlite3.Connection, plan_id: int) -> list[dict]:
 
 
 def add_goal(conn: sqlite3.Connection, name: str, amount: int, priority: int = 0, note: str = "") -> int:
-    with conn:
+    with atomic(conn):
         cur = conn.execute(
             "INSERT INTO goals (name, amount, priority, note, created_at) VALUES (?, ?, ?, ?, ?)",
             (name, amount, priority, note, _now()),
@@ -318,7 +319,7 @@ def list_goals(conn: sqlite3.Connection) -> list[dict]:
 
 
 def update_goal(conn: sqlite3.Connection, goal_id: int, name: str, amount: int, priority: int, note: str) -> None:
-    with conn:
+    with atomic(conn):
         cur = conn.execute(
             "UPDATE goals SET name = ?, amount = ?, priority = ?, note = ? WHERE id = ?",
             (name, amount, priority, note, goal_id),
@@ -328,7 +329,7 @@ def update_goal(conn: sqlite3.Connection, goal_id: int, name: str, amount: int, 
 
 
 def delete_goal(conn: sqlite3.Connection, goal_id: int) -> None:
-    with conn:
+    with atomic(conn):
         cur = conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
     if cur.rowcount == 0:
         raise LookupError(f"goal {goal_id} not found")
@@ -342,7 +343,7 @@ def get_settings(conn: sqlite3.Connection) -> dict[str, object]:
 
 
 def set_setting(conn: sqlite3.Connection, key: str, value: object) -> None:
-    with conn:
+    with atomic(conn):
         conn.execute(
             "INSERT INTO settings (key, value) VALUES (?, ?)"
             " ON CONFLICT(key) DO UPDATE SET value = excluded.value",

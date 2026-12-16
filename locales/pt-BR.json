@@ -95,7 +95,8 @@
     "length_required": "Pedido recusado: tamanho desconhecido.",
     "bad_length": "Pedido recusado: tamanho inválido.",
     "too_large": "O arquivo é grande demais (limite de 20 MB).",
-    "json_required": "Pedido recusado: os dados precisam ser JSON."
+    "json_required": "Pedido recusado: os dados precisam ser JSON.",
+    "plan_changed": "O plano foi alterado em outra aba ou janela (agora está na versão {version}). Recarregue a página para editar a versão atual."
   },
   "welcome": {
     "title": "Saia das dívidas com um plano.",

@@ -184,6 +184,7 @@ export async function render(root, ctx) {
     try {
       const result = await api.saveSettings({
         currency: f.currency.value, locale: f.locale.value, red_delay_months: red, pace_tolerance_pct: pace,
+        base_version: ctx.info.version,
       });
       await ctx.refreshPlan();
       ctx.toast(I18n.t(result.changed ? "settings.saved" : "settings.unchanged", { version: result.version }));

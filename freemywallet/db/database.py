@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import itertools
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -79,20 +82,74 @@ def connect(path: Path | str) -> sqlite3.Connection:
     # use it in another. Each request still has its own connection, used by
     # one request at a time, so sharing it across threads is safe.
     # A timeout waits for a concurrent writer instead of failing at once.
-    conn = sqlite3.connect(path, check_same_thread=False, timeout=10)
+    # isolation_level=None: Python's sqlite3 does not open transactions
+    # behind our back; ``atomic`` decides where they start and end.
+    conn = sqlite3.connect(path, check_same_thread=False, timeout=10, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
+_savepoints = itertools.count(1)
+
+
+@contextmanager
+def atomic(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Run the block as one unit: all of its writes are saved, or none.
+
+    The outermost block starts the transaction with ``BEGIN IMMEDIATE``,
+    which takes the write lock at once: a second writer waits (up to the
+    connection's timeout) instead of reading data that is about to change.
+    Blocks inside it become savepoints, so a function that is atomic on its
+    own can also be part of a larger unit (a whole request, for example).
+    """
+    if conn.in_transaction:
+        name = f"sp{next(_savepoints)}"
+        conn.execute(f"SAVEPOINT {name}")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute(f"ROLLBACK TO {name}")
+            conn.execute(f"RELEASE {name}")
+            raise
+        conn.execute(f"RELEASE {name}")
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
 def migrate(conn: sqlite3.Connection) -> int:
-    """Apply pending migrations. Returns the schema version."""
+    """Apply pending migrations, each one entirely or not at all. Returns the
+    schema version."""
     current = conn.execute("PRAGMA user_version").fetchone()[0]
     for index in range(current, len(MIGRATIONS)):
-        with conn:
-            conn.executescript(MIGRATIONS[index])
-            conn.execute(f"PRAGMA user_version = {index + 1}")
+        # executescript cannot run inside ``atomic`` (it would commit the
+        # open transaction first), so the script carries its own BEGIN and
+        # COMMIT. user_version lives in the database header and is part of
+        # the same transaction.
+        try:
+            conn.executescript(
+                f"BEGIN IMMEDIATE;\n{MIGRATIONS[index]}\nPRAGMA user_version = {index + 1};\nCOMMIT;"
+            )
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
     return len(MIGRATIONS)
+
+
+def check_integrity(conn: sqlite3.Connection) -> list[str]:
+    """Problems found in the database file and its references (empty list:
+    healthy). Cheap enough to run on every start."""
+    problems = [row[0] for row in conn.execute("PRAGMA quick_check") if row[0] != "ok"]
+    for table, rowid, parent, _ in conn.execute("PRAGMA foreign_key_check"):
+        problems.append(f"{table} row {rowid} points to a missing {parent}")
+    return problems
 
 
 def backup_database(db_path: Path, backup_dir: Path, keep: int = 10) -> Path | None:

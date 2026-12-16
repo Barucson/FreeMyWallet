@@ -9,6 +9,7 @@ as ``InputError`` (bad input, translatable; see ``engine/errors.py``) or
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import re
 import sqlite3
@@ -16,11 +17,13 @@ import unicodedata
 import uuid
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 from . import feedback as fb
 from .config import LOCALES_DIR
 from .db import repository
+from .db.database import atomic
 from .demo import demo_plan_dict, demo_transactions
 from .engine import (
     Analysis,
@@ -37,6 +40,22 @@ from .engine.errors import InputError
 from .engine.models import TX_NEW_CARD_PURCHASE, Category, Plan
 from .engine.months import add_months, month_of, months_between
 from .report import build_report
+
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def _atomic(function: F) -> F:
+    """Run a service operation (first argument: the connection) as one
+    transaction. Inside an HTTP request that writes, it is a savepoint of the
+    request's own transaction (see ``api.routes.get_conn``)."""
+
+    @functools.wraps(function)
+    def wrapper(conn: sqlite3.Connection, *args: Any, **kwargs: Any) -> Any:
+        with atomic(conn):
+            return function(conn, *args, **kwargs)
+
+    return wrapper  # type: ignore[return-value]
 
 
 # ---------------------------------------------------------------- ids
@@ -97,6 +116,7 @@ def preview(data: dict, today: date) -> dict:
     }
 
 
+@_atomic
 def create_plan(
     conn: sqlite3.Connection,
     data: dict,
@@ -128,6 +148,7 @@ def create_plan(
     return plan_id
 
 
+@_atomic
 def load_demo(conn: sqlite3.Connection, language: str, today: date) -> int:
     """Load the sample plan, shifted to start this month. Replaces any
     previous demo so the button can be pressed twice safely."""
@@ -138,6 +159,7 @@ def load_demo(conn: sqlite3.Connection, language: str, today: date) -> int:
     )
 
 
+@_atomic
 def delete_demo(conn: sqlite3.Connection) -> int:
     removed = repository.delete_demo_plans(conn)
     _ensure_one_active(conn)
@@ -305,6 +327,7 @@ def simulate_edit(
     return {"before": _summary(before), "after": _summary(after)}
 
 
+@_atomic
 def update_plan(
     conn: sqlite3.Connection,
     current: ActivePlan,
@@ -329,6 +352,7 @@ def list_versions(conn: sqlite3.Connection, current: ActivePlan) -> list[dict]:
     return repository.list_versions(conn, current.id)
 
 
+@_atomic
 def revert(conn: sqlite3.Connection, current: ActivePlan, version_id: int) -> int:
     """Go back to an older version by copying it (plan and baseline) into a
     new version, so the history is never rewritten."""
@@ -353,10 +377,12 @@ def list_plans(conn: sqlite3.Connection) -> list[dict]:
     return repository.list_plans(conn)
 
 
+@_atomic
 def activate_plan(conn: sqlite3.Connection, plan_id: int) -> None:
     repository.set_active_plan(conn, plan_id)
 
 
+@_atomic
 def delete_plan(conn: sqlite3.Connection, plan_id: int) -> None:
     if not any(p["id"] == plan_id for p in repository.list_plans(conn)):
         raise LookupError(f"plan {plan_id} not found")
@@ -364,6 +390,7 @@ def delete_plan(conn: sqlite3.Connection, plan_id: int) -> None:
     _ensure_one_active(conn)
 
 
+@_atomic
 def update_settings(
     conn: sqlite3.Connection, current: ActivePlan, today: date, *, currency: str, locale: str, thresholds: dict
 ) -> bool:
@@ -448,6 +475,7 @@ def _save_report(folder: Path, now: datetime, text: str) -> Path:
     return path
 
 
+@_atomic
 def create_report(
     conn: sqlite3.Connection, current: ActivePlan, today: date, now: datetime, reports_dir: Path, language: str
 ) -> dict:
@@ -472,6 +500,7 @@ def create_report(
     return {"checkin_id": checkin_id, "report": markdown, "data": raw, "file": path.name}
 
 
+@_atomic
 def import_response(conn: sqlite3.Connection, current: ActivePlan, text: str, now: datetime) -> int:
     """Store the AI's answer. It goes with the latest report still waiting
     for one; without such a report it starts a check-in of its own. The text
@@ -566,6 +595,7 @@ def preview_checkin(
     return simulate_edit(current, data, today, reset_baseline=reset)
 
 
+@_atomic
 def apply_checkin(
     conn: sqlite3.Connection, current: ActivePlan, checkin_id: int, keys: list[str], today: date
 ) -> str:
@@ -581,6 +611,7 @@ def apply_checkin(
     return result
 
 
+@_atomic
 def reject_checkin(conn: sqlite3.Connection, current: ActivePlan, checkin_id: int) -> None:
     checkin = repository.get_checkin(conn, current.id, checkin_id)
     if checkin["result"] in FINISHED:
@@ -628,12 +659,14 @@ def list_transactions(current: ActivePlan, limit: int | None = None) -> list[dic
     return [transaction_to_dict(t) for t in txs[:limit]]
 
 
+@_atomic
 def add_transaction(conn: sqlite3.Connection, current: ActivePlan, data: dict) -> dict:
     tx = _parse_transaction(current.plan, data)
     tx.id = repository.add_transaction(conn, current.id, tx)
     return transaction_to_dict(tx)
 
 
+@_atomic
 def update_transaction(conn: sqlite3.Connection, current: ActivePlan, tx_id: int, data: dict) -> dict:
     tx = _parse_transaction(current.plan, data)
     repository.update_transaction(conn, current.id, tx_id, tx)
@@ -641,5 +674,6 @@ def update_transaction(conn: sqlite3.Connection, current: ActivePlan, tx_id: int
     return transaction_to_dict(tx)
 
 
+@_atomic
 def delete_transaction(conn: sqlite3.Connection, current: ActivePlan, tx_id: int) -> None:
     repository.delete_transaction(conn, current.id, tx_id)

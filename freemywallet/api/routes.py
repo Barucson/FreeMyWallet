@@ -19,11 +19,25 @@ from ..engine.errors import InputError
 router = APIRouter(prefix="/api")
 
 
+WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
 def get_conn(request: Request) -> Iterator[sqlite3.Connection]:
-    """One short-lived SQLite connection per request (cheap, and thread-safe)."""
+    """One short-lived SQLite connection per request (cheap, and thread-safe).
+
+    A request that writes runs as a single transaction, from the first read
+    (the active plan, the checks) to the last write: it is saved entirely or
+    not at all, and a second write request waits for it instead of acting on
+    data that is about to change. An error anywhere, including an
+    ``HTTPException``, undoes it.
+    """
     conn = database.connect(request.app.state.paths.database)
     try:
-        yield conn
+        if request.method in WRITE_METHODS:
+            with database.atomic(conn):
+                yield conn
+        else:
+            yield conn
     finally:
         conn.close()
 
@@ -105,6 +119,19 @@ class PlanEditIn(BaseModel):
     reset_baseline: bool = Field(default=False, strict=True)
     category_renames: dict[str, str] = Field(default_factory=dict)  # old name -> new name
     note: str = Field(default="", max_length=500)
+    # The version the edit was made from. When given and the plan has moved
+    # on since (another tab saved first), the save is refused instead of
+    # silently undoing the other change.
+    base_version: int | None = Field(default=None, strict=True)
+
+
+def _check_base_version(current: service.ActivePlan, base_version: int | None) -> None:
+    if base_version is not None and base_version != current.version["version"]:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "plan_changed", "version": current.version["version"],
+                    "message": "the plan changed since this edit started"},
+        )
 
 
 def _edit_error(error: ValueError) -> HTTPException:
@@ -133,6 +160,7 @@ def update_plan(
     current: service.ActivePlan = Depends(get_active),
     today: date = Depends(get_today),
 ) -> dict:
+    _check_base_version(current, body.base_version)
     try:
         service.update_plan(
             conn, current, body.plan, today,
@@ -368,6 +396,7 @@ class SettingsIn(BaseModel):
     locale: str = Field(pattern=r"^[a-z]{2}-[A-Z]{2}$")
     red_delay_months: int = Field(ge=0, le=24, strict=True)
     pace_tolerance_pct: int = Field(ge=0, le=100, strict=True)
+    base_version: int | None = Field(default=None, strict=True)  # see PlanEditIn
 
 
 @router.put("/settings")
@@ -377,6 +406,7 @@ def update_settings(
     current: service.ActivePlan = Depends(get_active),
     today: date = Depends(get_today),
 ) -> dict:
+    _check_base_version(current, body.base_version)
     try:
         changed = service.update_settings(
             conn, current, today, currency=body.currency, locale=body.locale,
@@ -415,9 +445,11 @@ def import_backup(request: Request, data: Any = Body(...), conn=Depends(get_conn
 
 
 @router.get("/health")
-def health(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
+def health(request: Request, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
+    problems = request.app.state.integrity_problems
     return {
-        "status": "ok",
+        "status": "ok" if not problems else "integrity_problems",
+        "integrity_problems": len(problems),
         "version": __version__,
         "has_plan": repository.get_active_plan_id(conn) is not None,
     }

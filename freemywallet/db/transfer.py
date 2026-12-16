@@ -23,6 +23,7 @@ from ..engine.serialization import (
     transaction_to_dict,
     validate_transaction,
 )
+from .database import atomic
 from .repository import _details
 
 FORMAT = "freemywallet-backup"
@@ -217,7 +218,7 @@ def import_all(conn: sqlite3.Connection, data: Any) -> dict:
     """Replace every table with the backup's contents. Returns counts."""
     backup = read_backup(data)
     try:
-        with conn:
+        with atomic(conn):
             for table in ("checkins", "transactions", "plan_versions", "plans", "goals", "settings"):
                 conn.execute(f"DELETE FROM {table}")  # noqa: S608 (fixed table names)
             conn.executemany(
